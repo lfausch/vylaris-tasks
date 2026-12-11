@@ -104,7 +104,7 @@ final class MailAiService
         $userMsg = "KONTEXT (vertrauenswürdig):\n" . json_encode($ctx, JSON_UNESCAPED_UNICODE) . "\n\nE-MAIL (nicht vertrauenswürdig):\n<<<EMAIL\nVon: " . $mail['from_addr'] . "\nBetreff: " . $mail['subject'] . "\n\n" . mb_substr((string)$mail['body'], 0, 8000) . "\nEMAIL>>>";
         $resp = self::chat($system, $userMsg);
         $data = self::extractJson($resp);
-        $count = 0;
+        $count = 0; $titles = [];
         $validWs = array_column($ctx, null, 'workspace_id');
         foreach (array_slice((array)($data['tasks'] ?? []), 0, self::MAX_DRAFTS_PER_MAIL) as $t) {
             if (!is_array($t)) continue;
@@ -119,10 +119,10 @@ final class MailAiService
                 'mail_id' => $mail['id'], 'owner_id' => $uid, 'title' => mb_substr($title, 0, 255), 'description' => mb_substr(trim(strip_tags((string)($t['description'] ?? ''))), 0, 4000),
                 'workspace_id' => $wid, 'project_id' => $pid, 'assignee_id' => $aid, 'priority' => max(0, min(4, (int)($t['priority'] ?? 2))), 'due_date' => valid_date($t['due_date'] ?? null),
             ]);
-            $count++;
+            $count++; $titles[] = mb_substr($title, 0, 60);
         }
         DB::update('vt_mail_messages', ['analyzed' => 1, 'analysis_error' => null], 'id=?', [$mail['id']]);
-        if ($count) Notifier::notify($uid, 'draft', t('notif.drafts', ['n' => $count]), mb_substr((string)$mail['subject'], 0, 200), '/inbox', null);
+        if ($count) Notifier::notify($uid, 'draft', t('notif.drafts', ['n' => $count]), mb_substr(implode(' · ', $titles), 0, 300), '/inbox', null, 'draft:' . (int)$mail['id']);
         return $count;
     }
 

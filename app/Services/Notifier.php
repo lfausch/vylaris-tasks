@@ -39,16 +39,51 @@ final class Notifier
         $rows = DB::all('SELECT n.*, u.email, u.name AS uname FROM vt_notifications n JOIN vt_users u ON u.id=n.user_id
                          WHERE n.emailed=0 AND n.created_at > ? AND u.active=1 ORDER BY n.id LIMIT ' . (int)$limit, [date('Y-m-d H:i:s', time() - 2 * 86400)]);
         $sent = 0;
+        $digest = [];
         foreach ($rows as $n) {
             $prefs = self::prefs((int)$n['user_id']);
             DB::exec('UPDATE vt_notifications SET emailed=1 WHERE id=?', [$n['id']]);
             if (isset($prefs['email']) && !$prefs['email']) continue;
+            if ($n['type'] === 'draft' && preg_match('/^draft:(\d+)$/', (string)$n['dedupe'], $m)) {
+                $digest[(int)$n['user_id']]['mails'][] = (int)$m[1];
+                $digest[(int)$n['user_id']]['to'] = $n['email'];
+                continue;
+            }
             $ok = Mailer::sendTemplate($n['email'], $n['title'], 'notification', [
                 'name' => $n['uname'], 'title' => $n['title'], 'body' => $n['body'], 'link' => $n['url'] ? abs_url(ltrim($n['url'], '/')) : abs_url(''),
             ]);
             if ($ok) $sent++;
         }
+        foreach ($digest as $uid => $d) if (self::sendDraftDigest($uid, (string)$d['to'], array_unique($d['mails']))) $sent++;
         return $sent;
+    }
+
+    /** Eine gebündelte Mail pro Benutzer mit allen neuen Aufgabenentwürfen (statt einer Mail je E-Mail). */
+    private static function sendDraftDigest(int $uid, string $to, array $mailIds): bool
+    {
+        if (!$mailIds) return false;
+        $in = implode(',', array_fill(0, count($mailIds), '?'));
+        $rows = DB::all("SELECT d.*, m.from_addr, m.subject AS mail_subject, w.name AS ws_name, p.name AS pr_name
+            FROM vt_task_drafts d JOIN vt_mail_messages m ON m.id=d.mail_id
+            LEFT JOIN vt_workspaces w ON w.id=d.workspace_id LEFT JOIN vt_projects p ON p.id=d.project_id
+            WHERE d.owner_id=? AND d.status='pending' AND d.mail_id IN ($in) ORDER BY d.id", array_merge([$uid], $mailIds));
+        if (!$rows) return false;
+        $total = count($rows);
+        $items = [];
+        foreach (array_slice($rows, 0, 8) as $r) {
+            $desc = trim(preg_replace('/\s+/', ' ', (string)$r['description']) ?? '');
+            $items[] = [
+                'title' => (string)$r['title'],
+                'description' => mb_strlen($desc) > 180 ? mb_substr($desc, 0, 177) . '…' : $desc,
+                'prio' => t('mail.prio.' . max(0, min(4, (int)$r['priority']))),
+                'due' => $r['due_date'] ? date('d.m.Y', strtotime((string)$r['due_date'])) : '',
+                'where' => trim(($r['ws_name'] ?? '') . ($r['pr_name'] ? ' › ' . $r['pr_name'] : '')),
+                'from' => (string)($r['from_addr'] ?? ''),
+                'subject' => mb_substr((string)($r['mail_subject'] ?? ''), 0, 90),
+            ];
+        }
+        $subject = $total === 1 ? t('mail.drafts_subject_one') : t('mail.drafts_subject_many', ['n' => $total]);
+        return Mailer::sendTemplate($to, $subject, 'drafts', ['total' => $total, 'items' => $items, 'more' => $total - count($items), 'link' => abs_url('inbox')]);
     }
 
     /** Fälligkeitserinnerungen (heute fällig / überfällig), pro Aufgabe und Tag nur einmal. */
