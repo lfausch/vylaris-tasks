@@ -10,7 +10,8 @@ final class MailAiController
 {
     private static function own(int $id): array
     {
-        $a = DB::one('SELECT * FROM vt_mail_accounts WHERE id=? AND user_id=?', [$id, Auth::id()]);
+        Access::admin(Auth::user());
+        $a = DB::one('SELECT * FROM vt_mail_accounts WHERE id=?', [$id]);
         if (!$a) throw new HttpError(404, t('err.not_found'), 'not_found');
         return $a;
     }
@@ -25,11 +26,13 @@ final class MailAiController
 
     public static function accounts(Request $r): array
     {
-        return ['accounts' => array_map([self::class, 'shape'], DB::all('SELECT * FROM vt_mail_accounts WHERE user_id=? ORDER BY id', [Auth::id()])), 'ai_configured' => MailAiService::aiConfigured()];
+        $list = Auth::user()['is_admin'] ? DB::all('SELECT * FROM vt_mail_accounts ORDER BY id') : [];
+        return ['accounts' => array_map([self::class, 'shape'], $list), 'ai_configured' => MailAiService::aiConfigured()];
     }
 
     public static function accountSave(Request $r, array $p = []): array
     {
+        Access::admin(Auth::user());
         $uid = Auth::id();
         $cur = isset($p['id']) ? self::own((int)$p['id']) : null;
         $host = trim($r->str('host'));
@@ -69,6 +72,7 @@ final class MailAiController
     /** Verbindungsprüfung (mit gespeicherten oder neu eingegebenen Daten). */
     public static function accountTest(Request $r): array
     {
+        Access::admin(Auth::user());
         if (!Security::hit('imaptest:' . Auth::id(), 10, 300)) throw new HttpError(429, t('err.rate'), 'rate_limited');
         $pass = $r->str('password');
         if ($pass === '' && $r->int('id')) $pass = Crypto::decrypt((string)self::own((int)$r->int('id'))['password_enc']) ?? '';
@@ -110,9 +114,10 @@ final class MailAiController
     /** Protokoll der CC-Planung: zuletzt verarbeitete Mails mit Ergebnis. */
     public static function planLog(Request $r): array
     {
+        Access::admin(Auth::user());
         return array_map(fn($m) => ['id' => (int)$m['id'], 'subject' => $m['subject'], 'from' => $m['from_addr'], 'to' => $m['to_addrs'], 'cc' => $m['cc_addrs'], 'received_at' => $m['received_at'], 'planned_at' => $m['planned_at'],
             'analyzed' => (bool)$m['analyzed'], 'outcome' => $m['outcome'] ?: ($m['analysis_error'] ? 'Wiederholung folgt: ' . $m['analysis_error'] : null), 'task_ids' => $m['created_tasks'] ? json_decode((string)$m['created_tasks'], true) : [], 'account' => $m['account_name']],
-            DB::all("SELECT m.*, a.name AS account_name FROM vt_mail_messages m JOIN vt_mail_accounts a ON a.id=m.account_id WHERE a.user_id=? AND a.mode='cc' ORDER BY m.id DESC LIMIT 40", [Auth::id()]));
+            DB::all("SELECT m.*, a.name AS account_name FROM vt_mail_messages m JOIN vt_mail_accounts a ON a.id=m.account_id WHERE a.mode='cc' ORDER BY m.id DESC LIMIT 40"));
     }
 
     // ---- Entwürfe
