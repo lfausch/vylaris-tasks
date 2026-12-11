@@ -20,7 +20,7 @@ return [
     'js.admin' => 'Administrator',
     'js.ai' => 'KI-Assistent',
     'js.ai_enabled' => 'KI-Analyse aktivieren',
-    'js.ai_endpoint' => 'API-Endpunkt (OpenAI-kompatibel)',
+    'js.ai_endpoint' => 'API-Adresse (OpenAI-kompatibel, z. B. https://api.openai.com/v1)',
     'js.ai_key' => 'API-Schlüssel',
     'js.ai_model' => 'Modell',
     'js.ai_not_configured' => 'Die KI-Analyse ist noch nicht eingerichtet. Neue E-Mails werden abgeholt, Aufgabenentwürfe entstehen erst, wenn ein Administrator die KI konfiguriert hat.',

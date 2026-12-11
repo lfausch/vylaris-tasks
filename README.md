@@ -51,7 +51,7 @@ Alle Einstellungen sind in der Oberfläche unter **Einstellungen** erreichbar (A
 
 * **Branding:** Produktname, Logo (hell und dunkel), Anmelde-Logo, Favicon, Primär-, Sekundär- und Akzentfarbe, Hintergründe, Eckenradius, Standard-Theme, Fusszeile, Absendername und Fusszeile der E-Mails.
 * **E-Mail (SMTP):** Server, Port, Verschlüsselung (SSL, TLS, keine), Zugangsdaten, Absender, Test-E-Mail.
-* **KI:** Endpunkt (OpenAI-kompatibel, `https://…`), Modell und Schlüssel. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.
+* **KI:** API-Adresse (OpenAI-kompatibel, `https://…`; eine Basisadresse wie `https://api.openai.com/v1` genügt, `/chat/completions` wird automatisch ergänzt), Modell und Schlüssel. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt. Bei einem 404 des Anbieters nennt die Fehlermeldung die tatsächlich aufgerufene Adresse.
 * **Cron und System:** Cron-URL, Geheimnis erneuern, Lazy-Cron.
 * **Benutzer:** aktivieren, deaktivieren, Administrator-Rechte, Einladungen.
 
@@ -143,4 +143,4 @@ Lokal bauen: `build/package.sh dist`
 
 ## Lizenz
 
-Apache License 2.0, siehe Datei `LICENSE`.
+Noch nicht festgelegt.

@@ -126,6 +126,18 @@ final class MailAiService
         return $count;
     }
 
+    /** Ergänzt bei einer reinen Basisadresse (z. B. https://api.openai.com/v1) den Pfad /chat/completions. */
+    public static function normalizeEndpoint(string $endpoint): string
+    {
+        $endpoint = trim($endpoint);
+        $parts = parse_url($endpoint);
+        if (!$parts || empty($parts['host'])) return $endpoint;
+        $path = rtrim((string)($parts['path'] ?? ''), '/');
+        if (preg_match('#/(completions|messages|responses)$#', $path)) return $endpoint;
+        $path .= ($path === '' ? '/v1' : '') . '/chat/completions';
+        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    }
+
     /** OpenAI-kompatibler Chat-Completions-Aufruf (Endpunkt, Schlüssel und Modell frei konfigurierbar). */
     public static function chat(string $system, string $user): string
     {
@@ -134,6 +146,7 @@ final class MailAiService
         $keyEnc = (string)Config::setting('ai_key', '');
         $key = $keyEnc !== '' ? (Crypto::decrypt($keyEnc) ?? '') : '';
         $payload = json_encode(['model' => Config::setting('ai_model'), 'temperature' => 0.1, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]], JSON_UNESCAPED_UNICODE);
+        $endpoint = self::normalizeEndpoint($endpoint);
         $ch = curl_init($endpoint);
         curl_setopt_array($ch, [
             CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10,
@@ -145,7 +158,12 @@ final class MailAiService
         $err = curl_error($ch);
         curl_close($ch);
         if ($res === false) throw new \RuntimeException('KI-Anfrage fehlgeschlagen: ' . $err);
-        if ($code >= 400) throw new \RuntimeException("KI-Anbieter antwortete mit HTTP $code");
+        if ($code >= 400) {
+            $pj = json_decode((string)$res, true);
+            $msg = is_array($pj) ? (string)($pj['error']['message'] ?? $pj['error'] ?? $pj['message'] ?? '') : '';
+            $hint = $code === 404 ? ' (Adresse oder Modellname prüfen; aufgerufen wurde ' . $endpoint . ')' : ($code === 401 || $code === 403 ? ' (API-Schlüssel prüfen)' : '');
+            throw new \RuntimeException("KI-Anbieter antwortete mit HTTP $code" . $hint . ($msg !== '' ? ': ' . mb_substr(strip_tags($msg), 0, 200) : ''));
+        }
         $j = json_decode((string)$res, true);
         $content = $j['choices'][0]['message']['content'] ?? ($j['content'][0]['text'] ?? null);
         if (!is_string($content)) throw new \RuntimeException('Unerwartetes Antwortformat des KI-Anbieters');

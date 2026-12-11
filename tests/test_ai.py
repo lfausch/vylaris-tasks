@@ -17,7 +17,7 @@ try:
     code, me = a.api('GET', '/me', expect=200); a.csrf = me['csrf']
     code, ws = a.api('GET', '/workspaces', expect=200); wid = ws[0]['id']
     code, pr = a.api('POST', f'/workspaces/{wid}/projects', {'name': 'KI-Test'}, expect=200)
-    a.api('PATCH', '/admin/settings', {'ai': {'enabled': True, 'endpoint': 'http://127.0.0.1:2199/v1/chat/completions', 'model': 'test-modell', 'key': 'geheim-key-123'}}, expect=200)
+    a.api('PATCH', '/admin/settings', {'ai': {'enabled': True, 'endpoint': 'http://127.0.0.1:2199/v1', 'model': 'test-modell', 'key': 'geheim-key-123'}}, expect=200)
     code, st = a.api('GET', '/admin/settings', expect=200)
     ok(st['ai']['has_key'] and 'geheim' not in json.dumps(st), 'KI-Schlüssel wird nie zurückgegeben')
     raw = subprocess.run(['mysql','-uvt','-pvtpass','vt_dev','-N','-e',"select value from vt_settings where `key`='ai_key'"], capture_output=True, text=True).stdout.strip()

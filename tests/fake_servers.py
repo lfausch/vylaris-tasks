@@ -33,6 +33,9 @@ class Ai(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path != '/v1/chat/completions':
+            data = b'{"error":{"message":"Unknown route"}}'
+            self.send_response(404); self.send_header('Content-Length', str(len(data))); self.end_headers(); self.wfile.write(data); return
         open('/tmp/vt-fake/ai.log', 'a').write(json.dumps({'auth': self.headers.get('Authorization'), 'body': body}) + '\n')
         user = body['messages'][1]['content']
         if 'Angebot' in user:
