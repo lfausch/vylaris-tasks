@@ -46,7 +46,7 @@ try:
     add_mail(1, f'Admin <admin@example.test>', f'{BMAIL}', 'plan@firma.example', 'Alte Mail', 'PLAN-A alt')
     code, acc = a.api('POST', '/mail-accounts', {'name': 'CC', 'host': '127.0.0.1', 'port': 2143, 'encryption': 'none', 'username': 'plan@firma.example', 'password': 'x', 'folder': 'INBOX', 'mode': 'cc', 'default_workspace_id': wid, 'default_project_id': sup, 'address': 'plan@firma.example'}, expect=200)
     ok(acc['mode'] == 'cc' and acc['default_project_id'] == sup, 'Postfach im Modus CC-Planung angelegt')
-    ok(a.api('POST', '/mail-accounts', {'name': 'zweites', 'host': '127.0.0.1', 'username': 'u', 'password': 'x'})[0] == 409, 'Nur ein KI-Postfach pro Person')
+    ok(a.api('POST', '/mail-accounts', {'name': 'zweites', 'host': '127.0.0.1', 'username': 'u', 'password': 'x'})[0] == 409, 'Nur ein KI-Postfach pro Plattform')
     ok(a.api('POST', '/mail-accounts', {'name': 'x', 'host': '127.0.0.1', 'username': 'u', 'password': 'x', 'mode': 'cc', 'default_project_id': 999999})[0] == 404, 'Standardprojekt muss zugänglich sein')
     code, r = a.api('POST', f'/mail-accounts/{acc["id"]}/check', {}, expect=200)
     ok(r['new_mails'] == 0 and r['planned'] == 0, 'Erste Synchronisierung plant keine Altmails')

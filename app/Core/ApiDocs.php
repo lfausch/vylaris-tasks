@@ -136,7 +136,7 @@ GET /chat/unread | Ungelesene Nachrichten gesamt
 GET /chat/profile/{id} | Profil einer Person
 ## E-Mail-Postfächer und KI-Entwürfe
 GET /mail-accounts | Eigene IMAP-Postfächer (ohne Passwort)
-POST /mail-accounts | Postfach hinzufügen (nur eines pro Person, sonst 409; Passwort wird verschlüsselt) | name, host, port, encryption (ssl, tls, none), username, address, password, folder, mode (drafts, cc), default_workspace_id, default_project_id
+POST /mail-accounts | Postfach hinzufügen (nur eines pro Plattform, sonst 409; Passwort wird verschlüsselt) | name, host, port, encryption (ssl, tls, none), username, address, password, folder, mode (drafts, cc), default_workspace_id, default_project_id
 PATCH /mail-accounts/{id} | Postfach ändern | wie bei POST
 DELETE /mail-accounts/{id} | Postfach entfernen
 POST /mail-accounts/test | Verbindung testen | host, port, encryption, username, password (oder id eines gespeicherten Postfachs), folder

@@ -52,7 +52,7 @@ final class MailAiController
             DB::update('vt_mail_accounts', $data, 'id=?', [$cur['id']]);
             $id = (int)$cur['id'];
         } else {
-            if (DB::one('SELECT id FROM vt_mail_accounts WHERE user_id=?', [$uid])) throw new HttpError(409, t('err.mail_single'), 'conflict');
+            if (DB::one('SELECT id FROM vt_mail_accounts LIMIT 1')) throw new HttpError(409, t('err.mail_single'), 'conflict');
             $id = DB::insert('vt_mail_accounts', $data + ['user_id' => $uid]);
         }
         Security::audit('mailaccount.save', (string)$id);

@@ -14,7 +14,7 @@ return [
     'err.rate' => 'Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.',
     'err.server' => 'Es ist ein unerwarteter Fehler aufgetreten. Bitte versuche es später erneut.',
     'err.maintenance' => 'Die Anwendung wird gerade aktualisiert. Bitte versuche es in wenigen Minuten erneut.',
-    'err.mail_single' => 'Es ist nur ein KI-Postfach möglich. Bearbeite das bestehende oder lösche es zuerst.',
+    'err.mail_single' => 'Es ist nur ein KI-Postfach für die ganze Plattform möglich. Das bestehende muss zuerst gelöscht werden.',
     'err.invalid' => 'Die Eingabe ist ungültig.',
     'err.name_required' => 'Bitte gib einen Namen ein.',
     'err.title_required' => 'Bitte gib einen Titel ein.',

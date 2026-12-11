@@ -8,7 +8,7 @@ Versionierung nach SemVer: die zweite Stelle steigt bei grossen Änderungen, die
 - Rückmeldung im Chat: Der Assistent schreibt, was er angelegt hat (mit Rückgängig je Aufgabe), und fragt nach, wenn etwas unklar ist. Seine Rückfrage führt er nach deiner Antwort im Chat zu Ende
 - Schutz: Es werden nur Mails verarbeitet, die du von deiner eigenen Adresse schickst; ältere Mails im Postfach werden nicht rückwirkend geplant; der Mailtext gilt als nicht vertrauenswürdig, die KI hat keine Werkzeuge, IDs werden geprüft, doppelte Aufgaben vermieden. Nach drei Fehlversuchen meldet der Assistent den Ausfall. Protokoll im KI-Postfach unter «CC-Planung»
 - Persona: Der Assistent heisst standardmässig Andrea (männlich). Name und Geschlecht lassen sich in den Einstellungen ändern. Die KI kennt nur den Namen, das Geschlecht bestimmt lediglich Bezeichnungen in der Oberfläche («KI-Assistent», «KI-Assistentin», «KI-Assistenz»). Bestehende eigene Namen bleiben erhalten
-- Pro Person ist nur ein KI-Postfach möglich
+- Auf der ganzen Plattform ist nur ein KI-Postfach möglich
 - Neue Route `GET /api/v1/mail-plan-log`; Postfächer kennen `mode`, `address` und `default_project_id`; Migration `004_cc_planning.sql`
 
 ## [1.2.0] - 2026-12-11
