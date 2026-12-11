@@ -69,8 +69,8 @@
   .menu-item.danger { @apply text-red-600 hover:bg-red-500/10; }
   .menu-sep { @apply my-1 border-t border-line; }
   .menu-label { @apply px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-mute; }
-  .backdrop { @apply fixed inset-0 z-40 animate-fade-in bg-slate-950/40 backdrop-blur-[2px]; }
-  .modal { @apply relative mx-auto my-[8vh] w-full max-w-lg animate-pop-in rounded-2xl border border-line bg-surface shadow-pop; }
+  .backdrop { @apply fixed inset-0 animate-fade-in bg-slate-950/40 backdrop-blur-[2px]; }
+  .modal { @apply relative z-10 mx-auto my-[8vh] w-full max-w-lg animate-pop-in rounded-2xl border border-line bg-surface shadow-pop; }
   .modal-head { @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5; }
   .modal-body { @apply px-5 py-4; }
   .modal-foot { @apply flex items-center justify-end gap-2 border-t border-line px-5 py-3; }
