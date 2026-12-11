@@ -2,6 +2,12 @@
 
 Versionierung nach SemVer: die zweite Stelle steigt bei grossen Änderungen, die letzte bei kleinen.
 
+## [1.1.1] - 2026-12-11
+
+- Aufgabenübergabe mit Übergabebericht: Im Aufgabenmenü «Aufgabe übergeben» wählt man eine Person und schreibt optional einen Hinweis. Der Assistent verfasst einen Bericht (Stand, Erledigt, Offen, Wichtig zu wissen, nächste Schritte), der als Kommentar an der Aufgabe steht. Die Aufgabe und offene Unteraufgaben gehen an die neue Person, sie wird benachrichtigt. Mit Vorschau; ohne KI oder bei Ausfall wird der Bericht aus den Aufgabendaten erstellt
+- Der Assistent kann Aufgaben auf Zuruf übergeben (Werkzeug `handover_task`, mit Rückgängig)
+- Neue Route `POST /api/v1/tasks/{id}/handover`
+
 ## [1.1.0] - 2026-12-11
 
 - KI-Assistent mit über 50 Werkzeugen: eigener privater Chat, `@`-Erwähnung in jedem Kanal und Thread, Schnellaktionen. Er legt Aufgaben und Projekte an, ändert, weist zu, kommentiert, plant, fasst zusammen, wertet aus und schreibt in Chats. Er handelt mit den Rechten der fragenden Person. Löschen und Sammeländerungen nur nach Bestätigung, Aktionskarten mit Rückgängig, Protokoll, Schutz vor Anweisungen in E-Mails, Obergrenzen je Anfrage

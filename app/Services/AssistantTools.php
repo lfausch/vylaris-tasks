@@ -301,6 +301,16 @@ final class AssistantTools
                 return ['result' => ['zugewiesen' => $n], 'undo' => ['calls' => $calls]];
             }];
 
+        $T['handover_task'] = ['kind' => 'write', 'desc' => 'Eine Aufgabe an eine andere Person übergeben: setzt die Zuständigkeit, schreibt einen Übergabebericht als Kommentar und benachrichtigt die Person. Offene Unteraufgaben gehen mit.',
+            'props' => $task + ['to_user_id' => self::i('Benutzer-ID der übernehmenden Person (Mitglied des Workspaces)'), 'note' => self::s('Eigener Hinweis des Übergebenden, optional')], 'required' => ['task_id', 'to_user_id'],
+            'summary' => fn($a) => 'Aufgabe ' . self::taskTitle((int)$a['task_id']) . ' übergeben an ' . self::userName((int)$a['to_user_id']),
+            'run' => function ($a) {
+                $r = self::api('POST', '/tasks/' . (int)$a['task_id'] . '/handover', ['to_user_id' => (int)$a['to_user_id'], 'note' => (string)($a['note'] ?? '')]);
+                $calls = [];
+                foreach ((array)$r['moved_ids'] as $mid) $calls[] = ['m' => 'PATCH', 'p' => '/tasks/' . (int)$mid, 'b' => ['assignee_id' => $r['previous_assignee_id']]];
+                return ['result' => ['comment_id' => (int)$r['comment_id']], 'undo' => ['calls' => $calls, 'comments' => [(int)$r['comment_id']]]];
+            }];
+
         $T['move_task'] = ['kind' => 'write', 'desc' => 'Aufgabe verschieben: Status, Zuständigkeit oder Priorität setzen bzw. unter eine andere Aufgabe hängen.', 'props' => $task + ['status_id' => self::i('Neuer Status'), 'assignee_id' => self::i('Neue zuständige Person (0 = niemand)'), 'priority' => self::i('Neue Priorität'), 'parent_id' => self::i('Neue übergeordnete Aufgabe (0 = oberste Ebene)')], 'required' => ['task_id'],
             'summary' => fn($a) => 'Aufgabe verschieben: ' . self::taskTitle((int)$a['task_id']),
             'run' => function ($a) {

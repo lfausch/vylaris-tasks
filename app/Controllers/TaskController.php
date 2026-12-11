@@ -193,6 +193,22 @@ final class TaskController
         return $rows;
     }
 
+    /** Aufgabe an eine andere Person übergeben (mit Übergabebericht); mit preview=1 nur den Bericht berechnen. */
+    public static function handover(Request $r, array $p): array
+    {
+        $uid = Auth::id();
+        $t = Access::task($uid, (int)$p['id']);
+        $to = (int)$r->int('to_user_id');
+        if (!$to) throw new HttpError(422, t('handover.pick'), 'validation');
+        if (!Security::hit("handover:$uid", 30, 300)) throw new HttpError(429, t('err.rate'), 'rate_limited');
+        $ai = $r->input('use_ai') === null ? true : (bool)$r->input('use_ai');
+        if ($r->input('preview')) {
+            if (!Access::isMember((int)$t['workspace_id'], $to)) throw new HttpError(422, t('handover.not_member'), 'validation');
+            return \VT\Services\HandoverService::preview($t, $uid, $to, $r->str('note'), $ai);
+        }
+        return \VT\Services\HandoverService::handover($t, $uid, $to, $r->str('note'), $ai, $r->input('with_subtasks') === null ? true : (bool)$r->input('with_subtasks'));
+    }
+
     public static function commentCreate(Request $r, array $p): array
     {
         $uid = Auth::id();

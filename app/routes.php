@@ -102,6 +102,7 @@ return function (Router $r): void {
     $r->get("$a/tasks/{id}", [TaskController::class, 'show']);
     $r->patch("$a/tasks/{id}", [TaskController::class, 'update']);
     $r->delete("$a/tasks/{id}", [TaskController::class, 'delete']);
+    $r->post("$a/tasks/{id}/handover", [TaskController::class, 'handover']);
     $r->post("$a/tasks/{id}/move", [TaskController::class, 'move']);
     $r->get("$a/tasks/{id}/activities", [TaskController::class, 'activities']);
     $r->post("$a/tasks/{id}/checklists", [TaskController::class, 'checklistCreate']);

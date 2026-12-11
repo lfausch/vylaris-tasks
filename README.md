@@ -11,6 +11,7 @@ Hierarchie: **Konto → Workspaces → Projekte → Aufgaben → Unteraufgaben.*
 * **Ansichten:** Liste, gruppiert, Board, Zeitleiste, Abhängigkeiten, Struktur; kombinierbare Filter, Sortierung, Drag & Drop, gespeicherte Ansichten, CSV-Export.
 * **Dashboard:** Begrüssung, offene, überfällige und anstehende Aufgaben, Projekte, Aktivität, Statistik; Widgets ein- und ausblendbar.
 * **Chat:** global, pro Workspace und pro Projekt; Antworten, Threads, Reaktionen, Erwähnungen, Suche, Lesestatus, Tippanzeige, Aufgabenbezug.
+* **Übergabe:** Aufgaben mit einem Übergabebericht an andere übergeben (Bericht vom Assistenten oder aus den Daten, als Kommentar, mit Benachrichtigung; auch per Assistent-Chat).
 * **Team:** Auslastung je Person (offene Aufgaben und Schätzungen gegen die Wochenstunden im Profil), Aufgaben per Ziehen neu verteilen, Verteil-Vorschläge und «Überlastung ausgleichen».
 * **KI-Assistent:** eigener privater Chat und `@`-Erwähnung in jedem Chat. Mit über 50 Werkzeugen legt er Aufgaben und Projekte an, ändert, weist zu, kommentiert, plant, verteilt, fasst zusammen und schreibt in Chats. Er handelt mit den Rechten der fragenden Person; Löschen und Sammeländerungen erst nach Bestätigung; jede Aktion ist protokolliert und meist rückgängig zu machen.
 * **KI-Postfach:** liest IMAP-Postfächer (nur lesend) und schlägt Aufgaben vor. Nichts wird ohne Freigabe angelegt.
@@ -144,6 +145,7 @@ Lokal bauen: `build/package.sh dist`
 | `tests/test_setup.sh` | Installer komplett auf frischer Datenbank |
 | `tests/test_assistant.py` | KI-Assistent: Werkzeuge, Rechte, Bestätigung, Rückgängig, E-Mail-Schutz, Erwähnung (`tests/fake_ai_tools.py`) |
 | `tests/test_team.py` | Auslastung, Verteil-Vorschläge, Sammelzuweisung |
+| `tests/test_handover.py`, `tests/ui_handover.py` | Übergabe mit Bericht, Rückgängig, Dialog |
 | `tests/ui_smoke.py`, `tests/ui_flow.py`, `tests/ui_dialogs.py`, `tests/ui_team.py`, `tests/ui_assistant.py` | Alle Seiten und Bedienung im Browser |
 | `bash tests/env_up.sh` | Startet Datenbank, Entwicklungsserver und Mail-Senke |
 | `php tests/test_docs.php` | API-Dokumentation vollständig |

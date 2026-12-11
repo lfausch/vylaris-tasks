@@ -15,6 +15,7 @@
             <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="o=!o" :aria-label="VT.t('more')"><i class="bx bx-dots-horizontal-rounded text-lg"></i></button>
             <div x-show="o" x-cloak class="menu absolute right-0 top-full z-10 mt-1 w-52" @click="o=false">
               <button type="button" class="menu-item" @click="duplicate()"><i class="bx bx-copy"></i><span x-text="VT.t('duplicate')"></span></button>
+              <button type="button" class="menu-item" @click="openHandover()"><i class="bx bx-transfer"></i><span x-text="VT.t('ho_title')"></span></button>
               <button type="button" class="menu-item" @click="patch({archived: !t.archived})"><i class="bx bx-archive"></i><span x-text="t.archived ? VT.t('unarchive') : VT.t('archive')"></span></button>
               <div class="menu-sep"></div>
               <button type="button" class="menu-item danger" @click="remove()"><i class="bx bx-trash"></i><span x-text="VT.t('delete')"></span></button>
@@ -154,4 +155,21 @@
       </div>
     </template>
   </aside>
+
+    <!-- Übergabe -->
+    <div x-show="ho" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4" @keydown.escape.window="ho=null">
+      <div class="backdrop absolute inset-0" @click="ho=null"></div>
+      <template x-if="ho"><div class="modal relative max-w-lg animate-pop-in" role="dialog" aria-modal="true">
+        <div class="modal-head"><h2 class="text-base"><?= e(t('js.ho_title')) ?></h2></div>
+        <div class="modal-body max-h-[70vh] space-y-3 overflow-y-auto">
+          <p class="text-mute"><?= e(t('js.ho_text')) ?></p>
+          <div><label class="label"><?= e(t('js.ho_to')) ?></label><select class="select" x-model.number="ho.to" @change="ho.report=null"><option value="0"><?= e(t('js.ho_pick')) ?></option><template x-for="m in meta.members.filter(x => x.id !== VT.me.id)" :key="m.id"><option :value="m.id" x-text="m.name"></option></template></select></div>
+          <div><label class="label"><?= e(t('js.ho_note')) ?></label><textarea class="textarea" rows="3" maxlength="2000" x-model="ho.note" @input="ho.report=null" placeholder="<?= e(t('js.ho_note_hint')) ?>"></textarea></div>
+          <label class="flex items-center gap-2"><input type="checkbox" class="check" x-model="ho.ai" @change="ho.report=null"><i class="bx bx-bot"></i><?= e(t('js.ho_ai')) ?></label>
+          <label class="flex items-center gap-2" x-show="t.subtasks && t.subtasks.length"><input type="checkbox" class="check" x-model="ho.sub"><?= e(t('js.ho_sub')) ?></label>
+          <div x-show="ho.report" class="rounded-lg border border-line bg-sunken p-3"><p class="mb-1 flex items-center gap-1.5 text-xs font-medium text-mute"><i class="bx" :class="ho.report && ho.report.ai ? 'bx-bot' : 'bx-file'"></i><span x-text="ho.report && ho.report.ai ? VT.t('ho_by_ai') : VT.t('ho_by_data')"></span></p><div class="whitespace-pre-wrap text-[13px]" x-text="ho.report ? ho.report.report : ''"></div></div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-ghost" @click="ho=null"><?= e(t('js.cancel')) ?></button><button type="button" class="btn btn-secondary" :disabled="!ho.to || ho.busy" @click="previewHandover()"><i class="bx bx-show"></i><?= e(t('js.ho_preview')) ?></button><button type="button" class="btn btn-primary" :disabled="!ho.to || ho.busy" @click="doHandover()"><i class="bx bx-transfer"></i><?= e(t('js.ho_do')) ?></button></div>
+      </div></template>
+    </div>
 </div>

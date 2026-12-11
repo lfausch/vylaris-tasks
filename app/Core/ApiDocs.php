@@ -78,6 +78,7 @@ POST /projects/{id}/tasks | Aufgabe oder Unteraufgabe erstellen | title, descrip
 GET /tasks/{id} | Aufgabe mit Unteraufgaben, Checklisten, Abhängigkeiten, Verknüpfungen, Zeiten
 PATCH /tasks/{id} | Aufgabe ändern (Status, Zuständigkeit, Termine, Beschreibung, Wiederholung, ...) | dieselben Felder wie beim Erstellen, zusätzlich archived, project_id und fields{Feld-ID: Wert} für benutzerdefinierte Felder
 DELETE /tasks/{id} | Aufgabe samt Unteraufgaben löschen
+POST /tasks/{id}/handover | Aufgabe an ein Workspace-Mitglied übergeben: neue Zuständigkeit, Übergabebericht als Kommentar (vom KI-Assistenten, sonst aus den Daten), Benachrichtigung; mit preview=1 nur der Berichtstext | to_user_id, note, use_ai, with_subtasks, preview
 POST /tasks/{id}/move | Aufgabe verschieben oder umsortieren | parent_id, before_id, after_id, status_id, assignee_id, priority
 GET /tasks/{id}/activities | Verlauf einer Aufgabe
 POST /tasks/{id}/checklists | Checkliste anlegen | title

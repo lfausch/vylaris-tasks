@@ -33,8 +33,12 @@ def plan(user, sysmsg):
         return [[('workload', {'workspace_id': one(user, 'ws')}), ('suggest_distribution', {'workspace_id': one(user, 'ws'), 'rebalance': True})]], 'Vorschläge erstellt.'
     if 'CHAT' in user:
         return [[('post_chat_message', {'channel_id': ch, 'text': 'Hinweis aus dem Assistenten'})]], 'Nachricht gesendet.'
+    if 'HANDOVER' in user:
+        return [[('handover_task', {'task_id': t, 'to_user_id': u, 'note': 'Bitte heute noch anrufen'})]], 'Übergeben.'
     if 'ENDLOS' in user:
         return [[('get_context', {})] for _ in range(30)], 'Zu viele Schritte.'
+    if 'AUFGABENDATEN' in user:
+        return [], 'Stand:\n- Fast fertig\n\nNächste Schritte:\n- Kunden anrufen <script>alert(1)</script>'
     return [], 'Hallo, ich bin der Assistent.'
 
 class H(http.server.BaseHTTPRequestHandler):

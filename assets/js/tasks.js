@@ -4,7 +4,7 @@
 
   document.addEventListener('alpine:init', () => {
     Alpine.data('taskDrawer', () => ({
-      t: null, meta: { statuses: [], members: [], labels: [], fields: [] }, loading: false, comments: [], activity: [], tab: 'comments',
+      t: null, meta: { statuses: [], members: [], labels: [], fields: [] }, loading: false, comments: [], activity: [], tab: 'comments', ho: null,
       newSub: '', newComment: '', commentReset: 0, projectName: '', _desc: '', _saving: 0,
       init() {
         window.addEventListener('popstate', () => { const id = new URLSearchParams(location.search).get('task'); if (!id && this.$store.drawer.id) this.$store.drawer.id = null, this.t = null; });
@@ -138,6 +138,16 @@
       async loadActivity() { this.activity = await VT.get('/tasks/' + this.t.id + '/activities'); },
       _reloadActivity() { if (this.tab === 'activity') this.loadActivity(); },
 
+      openHandover() { this.ho = { to: 0, note: '', ai: true, sub: true, report: null, busy: false }; },
+      _hoBody(extra) { const h = this.ho; return Object.assign({ to_user_id: h.to, note: h.note, use_ai: h.ai, with_subtasks: h.sub }, extra || {}); },
+      async previewHandover() { const h = this.ho; h.busy = true; try { h.report = await VT.post('/tasks/' + this.t.id + '/handover', this._hoBody({ preview: 1 })); } catch (e) { /* Hinweis erfolgt */ } finally { h.busy = false; } },
+      async doHandover() {
+        const h = this.ho; h.busy = true;
+        try {
+          await VT.post('/tasks/' + this.t.id + '/handover', this._hoBody()); this.ho = null; VT.toast(VT.t('ho_done'));
+          this.comments = await VT.get('/tasks/' + this.t.id + '/comments'); await this.refresh();
+        } catch (e) { h.busy = false; }
+      },
       async duplicate() {
         const t = this.t;
         const c = await VT.post('/projects/' + t.project_id + '/tasks', { title: t.title + ' ' + VT.t('copy_suffix'), description: t.description, priority: t.priority, status_id: t.status_id, assignee_id: t.assignee_id, parent_id: t.parent_id, start_date: t.start_date, due_date: t.due_date, label_ids: t.label_ids });
