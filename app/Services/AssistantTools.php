@@ -311,6 +311,29 @@ final class AssistantTools
                 return ['result' => ['comment_id' => (int)$r['comment_id']], 'undo' => ['calls' => $calls, 'comments' => [(int)$r['comment_id']]]];
             }];
 
+        $types = ['vacation', 'sick', 'training', 'other'];
+        $T['list_absences'] = ['kind' => 'read', 'desc' => 'Abwesenheiten (Urlaub, Krankheit, Weiterbildung, Sonstiges) im Zeitraum, mit Vertretung. Standard: die nächsten acht Wochen. Krankheit und Notizen anderer Personen sind nicht sichtbar.',
+            'props' => ['from' => self::s('Beginn JJJJ-MM-TT, optional'), 'to' => self::s('Ende JJJJ-MM-TT, optional'), 'workspace_id' => self::i('Optional: nur Mitglieder dieses Workspaces'), 'user_id' => self::i('Optional: nur diese Person')], 'required' => [],
+            'run' => fn($a) => self::api('GET', '/absences', array_filter(['from' => $a['from'] ?? null, 'to' => $a['to'] ?? null, 'workspace_id' => $a['workspace_id'] ?? null, 'user_id' => $a['user_id'] ?? null]))];
+
+        $T['create_absence'] = ['kind' => 'write', 'desc' => 'Eine Abwesenheit eintragen (für die fragende Person; nur Administratoren dürfen andere Personen eintragen). Die Vertretung wird benachrichtigt.',
+            'props' => ['type' => self::s('Art', $types), 'start_date' => self::s('Erster Tag JJJJ-MM-TT'), 'end_date' => self::s('Letzter Tag JJJJ-MM-TT'), 'note' => self::s('Notiz, optional'), 'substitute_id' => self::i('Benutzer-ID der Vertretung, optional'), 'user_id' => self::i('Nur Administratoren: für diese Person eintragen')], 'required' => ['start_date', 'end_date'],
+            'summary' => fn($a) => 'Abwesenheit eintragen: ' . (string)($a['start_date'] ?? '') . ' bis ' . (string)($a['end_date'] ?? ''),
+            'run' => function ($a) {
+                $r = self::api('POST', '/absences', array_filter(['type' => $a['type'] ?? 'vacation', 'start_date' => $a['start_date'], 'end_date' => $a['end_date'], 'note' => $a['note'] ?? null, 'substitute_id' => $a['substitute_id'] ?? null, 'user_id' => $a['user_id'] ?? null]));
+                return ['result' => ['absence_id' => (int)$r['id']], 'undo' => ['calls' => [['m' => 'DELETE', 'p' => '/absences/' . (int)$r['id']]]]];
+            }];
+
+        $T['delete_absence'] = ['kind' => 'delete', 'desc' => 'Eine Abwesenheit löschen (eigene; Administratoren auch fremde). Nur nach Bestätigung.',
+            'props' => ['absence_id' => self::i('ID der Abwesenheit')], 'required' => ['absence_id'],
+            'summary' => fn($a) => 'Abwesenheit löschen (ID ' . (int)$a['absence_id'] . ')',
+            'run' => function ($a) {
+                $id = (int)$a['absence_id'];
+                $row = \VT\Services\AbsenceService::row($id, self::uid());
+                self::api('DELETE', '/absences/' . $id);
+                return ['result' => ['geloescht' => $id], 'undo' => ['calls' => [['m' => 'POST', 'p' => '/absences', 'b' => array_filter(['user_id' => (int)$row['user_id'], 'type' => $row['type'], 'start_date' => $row['start_date'], 'end_date' => $row['end_date'], 'note' => $row['note'], 'substitute_id' => $row['substitute_id']])]]]];
+            }];
+
         $T['move_task'] = ['kind' => 'write', 'desc' => 'Aufgabe verschieben: Status, Zuständigkeit oder Priorität setzen bzw. unter eine andere Aufgabe hängen.', 'props' => $task + ['status_id' => self::i('Neuer Status'), 'assignee_id' => self::i('Neue zuständige Person (0 = niemand)'), 'priority' => self::i('Neue Priorität'), 'parent_id' => self::i('Neue übergeordnete Aufgabe (0 = oberste Ebene)')], 'required' => ['task_id'],
             'summary' => fn($a) => 'Aufgabe verschieben: ' . self::taskTitle((int)$a['task_id']),
             'run' => function ($a) {

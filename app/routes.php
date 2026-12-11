@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use VT\Controllers\{AdminController, AssistantController, ChatController, CronController, MailAiController, NotificationController, PageController, ProjectController, TaskController, UserController, WorkspaceController, AuthController};
+use VT\Controllers\{AbsenceController, AdminController, AssistantController, ChatController, CronController, MailAiController, NotificationController, PageController, ProjectController, TaskController, UserController, WorkspaceController, AuthController};
 use VT\Core\Router;
 
 return function (Router $r): void {
@@ -23,6 +23,7 @@ return function (Router $r): void {
     $r->get('/w/{id}/p/{pid}', [PageController::class, 'project']);
     $r->get('/chat', [PageController::class, 'globalChat']);
     $r->get('/assistant', [PageController::class, 'assistant']);
+    $r->get('/absences', [PageController::class, 'absences']);
     $r->get('/notifications', [PageController::class, 'notifications']);
     $r->get('/inbox', [PageController::class, 'inbox']);
     $r->get('/settings', [PageController::class, 'settings']);
@@ -40,6 +41,10 @@ return function (Router $r): void {
     $r->patch("$a/me", [UserController::class, 'updateMe']);
     $r->post("$a/me/avatar", [UserController::class, 'avatar']);
     $r->get("$a/users", [UserController::class, 'index']);
+    $r->get("$a/absences", [AbsenceController::class, 'index']);
+    $r->post("$a/absences", [AbsenceController::class, 'create']);
+    $r->patch("$a/absences/{id}", [AbsenceController::class, 'update']);
+    $r->delete("$a/absences/{id}", [AbsenceController::class, 'delete']);
     $r->post("$a/invitations", [UserController::class, 'invite']);
     $r->get("$a/invitations", [UserController::class, 'invitations']);
     $r->delete("$a/invitations/{id}", [UserController::class, 'invitationDelete']);

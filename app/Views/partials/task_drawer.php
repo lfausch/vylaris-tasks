@@ -39,7 +39,7 @@
             <dt class="text-mute"><?= e(t('js.priority')) ?></dt>
             <dd><div class="seg"><template x-for="p in VT.PRIO" :key="p.v"><button type="button" :class="{active:t.priority===p.v}" @click="patch({priority:p.v})" :title="p.label"><i class="bx" :class="p.icon" :style="t.priority===p.v?'color:'+p.color:''"></i><span class="hidden sm:inline" x-text="p.label"></span></button></template></div></dd>
             <dt class="text-mute"><?= e(t('js.assignee')) ?></dt>
-            <dd><select class="select input-sm w-full max-w-[240px]" @change="patch({assignee_id: $event.target.value ? +$event.target.value : null})"><option value="" :selected="!t.assignee_id"><?= e(t('js.unassigned')) ?></option><template x-for="m in meta.members" :key="m.id"><option :value="m.id" :selected="m.id===t.assignee_id" x-text="m.name"></option></template></select></dd>
+            <dd><select class="select input-sm w-full max-w-[240px]" @change="patch({assignee_id: $event.target.value ? +$event.target.value : null})"><option value="" :selected="!t.assignee_id"><?= e(t('js.unassigned')) ?></option><template x-for="m in meta.members" :key="m.id"><option :value="m.id" :selected="m.id===t.assignee_id" x-text="m.name + (m.absent_until ? ' (' + VT.t('abs_until', {date: VT.fmtDate(m.absent_until)}) + ')' : '')"></option></template></select></dd>
             <dt class="text-mute"><?= e(t('js.participants')) ?></dt>
             <dd class="flex flex-wrap items-center gap-1.5">
               <template x-for="id in t.participant_ids" :key="id"><span class="chip"><span class="avatar h-4 w-4 text-[8px]" :style="'background:'+(member(id)||{}).color" x-html="VT.avatar(member(id)||{name:'?'})"></span><span x-text="(member(id)||{}).name"></span><button type="button" @click="toggleParticipant(id)" :aria-label="VT.t('remove')"><i class="bx bx-x"></i></button></span></template>
@@ -163,7 +163,8 @@
         <div class="modal-head"><h2 class="text-base"><?= e(t('js.ho_title')) ?></h2></div>
         <div class="modal-body max-h-[70vh] space-y-3 overflow-y-auto">
           <p class="text-mute"><?= e(t('js.ho_text')) ?></p>
-          <div><label class="label"><?= e(t('js.ho_to')) ?></label><select class="select" x-model.number="ho.to" @change="ho.report=null"><option value="0"><?= e(t('js.ho_pick')) ?></option><template x-for="m in meta.members.filter(x => x.id !== VT.me.id)" :key="m.id"><option :value="m.id" x-text="m.name"></option></template></select></div>
+          <div><label class="label"><?= e(t('js.ho_to')) ?></label><select class="select" x-model.number="ho.to" @change="ho.report=null"><option value="0"><?= e(t('js.ho_pick')) ?></option><template x-for="m in meta.members.filter(x => x.id !== VT.me.id)" :key="m.id"><option :value="m.id" x-text="m.name + (m.absent_until ? ' (' + VT.t('abs_until', {date: VT.fmtDate(m.absent_until)}) + ')' : '')"></option></template></select>
+            <p class="mt-1 flex items-center gap-1 text-xs text-amber-600" x-show="hoAbsent()"><i class="bx bx-calendar-x"></i><span x-text="VT.t('abs_warn', {until: VT.t('abs_until', {date: VT.fmtDate(hoAbsent())})})"></span></p></div>
           <div><label class="label"><?= e(t('js.ho_note')) ?></label><textarea class="textarea" rows="3" maxlength="2000" x-model="ho.note" @input="ho.report=null" placeholder="<?= e(t('js.ho_note_hint')) ?>"></textarea></div>
           <label class="flex items-center gap-2"><input type="checkbox" class="check" x-model="ho.ai" @change="ho.report=null"><i class="bx bx-bot"></i><?= e(t('js.ho_ai')) ?></label>
           <label class="flex items-center gap-2" x-show="t.subtasks && t.subtasks.length"><input type="checkbox" class="check" x-model="ho.sub"><?= e(t('js.ho_sub')) ?></label>

@@ -101,6 +101,49 @@
       async readAll() { await VT.post('/notifications/read', {}); this.items.forEach((n) => (n.read_at = n.read_at || 'x')); window.dispatchEvent(new CustomEvent('counts-changed')); },
     }));
 
+    // ---------------- Abwesenheiten
+    Alpine.data('absencesPage', () => ({
+      TYPES: { vacation: { label: 'Urlaub', icon: 'bx-sun', cls: 'bg-sky-500/20 text-sky-600' }, sick: { label: 'Krank', icon: 'bx-plus-medical', cls: 'bg-rose-500/20 text-rose-600' }, training: { label: 'Weiterbildung', icon: 'bx-book-open', cls: 'bg-violet-500/20 text-violet-600' }, other: { label: 'Sonstiges', icon: 'bx-calendar-x', cls: 'bg-slate-500/20 text-slate-600' } },
+      me: VT.me, loading: true, busy: false, form: null, items: [], users: [], from: '', showPast: false, weeks: [], days: [],
+      get people() { const ids = [...new Set(this.items.map((a) => a.user_id))]; return ids.map((id) => { const a = this.items.find((x) => x.user_id === id); return { id, name: a.user_name, color: a.user_color }; }).sort((x, y) => (x.id === this.me.id ? -1 : y.id === this.me.id ? 1 : x.name.localeCompare(y.name))); },
+      get mine() { const t = VT.today(); return this.items.filter((a) => a.editable && (this.showPast || a.end_date >= t)).sort((x, y) => x.start_date.localeCompare(y.start_date)); },
+      monday(d) { const x = VT.parseDate(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return VT.ymd(x); },
+      async init() {
+        this.from = this.monday(VT.today()); this.build();
+        try { this.users = (await VT.get('/users')).filter((u) => !u.is_assistant); await this.load(); } finally { this.loading = false; }
+      },
+      build() {
+        const days = [], weeks = [], today = VT.today();
+        for (let w = 0; w < 6; w++) {
+          const start = VT.addDays(this.from, w * 7); weeks.push({ start, n: this.isoWeek(start) });
+          for (let i = 0; i < 5; i++) { const ymd = VT.addDays(start, i); days.push({ ymd, mon: i === 0, today: ymd === today, label: ['Mo', 'Di', 'Mi', 'Do', 'Fr'][i] + ' ' + (+ymd.slice(8)) }); }
+        }
+        this.days = days; this.weeks = weeks;
+      },
+      isoWeek(s) { const d = VT.parseDate(s); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const w1 = new Date(d.getFullYear(), 0, 4); return 1 + Math.round(((d - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7); },
+      async shift(n) { this.from = n === 0 ? this.monday(VT.today()) : VT.addDays(this.from, n * 7); this.build(); await this.load(); },
+      async load(quiet) {
+        const to = VT.addDays(this.from, 41);
+        const rows = await VT.get('/absences?from=' + this.from + '&to=' + to, { silent: !!quiet });
+        // eigene Liste: auch kommende ausserhalb des Kalenders
+        const mineAll = await VT.get('/absences?from=' + (this.showPast ? '2000-01-01' : VT.today()) + '&to=' + VT.addDays(VT.today(), 365), { silent: true });
+        const seen = new Set(rows.map((a) => a.id)); this.items = rows.concat(mineAll.filter((a) => !seen.has(a.id)));
+      },
+      cell(uid, ymd) { return this.items.find((a) => a.user_id === uid && a.start_date <= ymd && a.end_date >= ymd); },
+      cellTitle(a) { return this.TYPES[a.type].label + ': ' + this.range(a) + (a.substitute_name ? ' · ' + VT.t('abs_sub') + ': ' + a.substitute_name : '') + (a.note ? ' · ' + a.note : ''); },
+      range(a) { return a.start_date === a.end_date ? VT.fmtDate(a.start_date) : VT.fmtDate(a.start_date) + ' – ' + VT.fmtDate(a.end_date); },
+      openForm(a) { const t = VT.today(); this.form = a ? { id: a.id, user_id: a.user_id, type: a.type, start_date: a.start_date, end_date: a.end_date, note: a.note || '', substitute_id: a.substitute_id || 0 } : { id: null, user_id: this.me.id, type: 'vacation', start_date: t, end_date: t, note: '', substitute_id: 0 }; },
+      async save() {
+        const f = this.form; this.busy = true;
+        try {
+          const body = { type: f.type, start_date: f.start_date, end_date: f.end_date, note: f.note, substitute_id: f.substitute_id || 0 };
+          if (f.id) await VT.patch('/absences/' + f.id, body); else await VT.post('/absences', Object.assign(body, { user_id: f.user_id }));
+          this.form = null; VT.toast(VT.t('abs_saved')); await this.load(true);
+        } finally { this.busy = false; }
+      },
+      async remove(a) { if (!(await VT.confirm(VT.t('abs_del_q'), this.range(a), VT.t('delete')))) return; await VT.del('/absences/' + a.id); await this.load(true); },
+    }));
+
     // ---------------- Workspace-Übersicht
     Alpine.data('workspacePage', (wid) => ({
       COLORS, ICONS, ws: null, meta: { members: [], templates: [] }, projects: [], activities: [], filter: 'active', loading: true, modal: false, form: { name: '', start_date: '', end_date: '', template_id: '', color: COLORS[0], icon: 'folder' },

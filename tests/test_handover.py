@@ -15,7 +15,7 @@ def ok(c, m):
 try:
     a = Client(); consume(a, login(a, 'admin@example.test')); refresh_csrf(a)
     code, me = a.api('GET', '/me', expect=200); a.csrf = me['csrf']; AID = me['id']
-    code, ws = a.api('POST', '/workspaces', {'name': 'Übergabe-WS'}, expect=200); wid = ws['id']
+    code, ws = a.api('POST', '/workspaces', {'name': 'Zeit-Übergabe-WS'}, expect=200); wid = ws['id']
     code, pr = a.api('POST', f'/workspaces/{wid}/projects', {'name': 'Übergabe-Projekt'}, expect=200); pid = pr['id']
     BOB = f'ho{int(time.time())}@example.test'
     a.api('POST', '/invitations', {'email': BOB, 'workspace_id': wid}, expect=200)

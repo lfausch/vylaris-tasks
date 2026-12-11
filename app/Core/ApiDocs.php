@@ -31,6 +31,10 @@ PATCH /workspaces/{id} | Workspace ändern | name, color, icon, description
 DELETE /workspaces/{id} | Workspace samt Inhalt löschen (nur Ersteller oder Admin)
 GET /workspaces/{id}/meta | Status, Labels, Felder, Mitglieder, gespeicherte Ansichten in einem Aufruf
 GET /workspaces/{id}/members | Mitglieder
+GET /absences | Abwesenheiten im Zeitraum (eigene und die von Personen aus gemeinsamen Workspaces; Krankheit und Notiz nur für die Person selbst und Admins) | from, to, workspace_id, user_id
+POST /absences | Abwesenheit anlegen (Admins auch für andere Personen) | type (vacation, sick, training, other), start_date, end_date, note, substitute_id, user_id
+PATCH /absences/{id} | Abwesenheit ändern | type, start_date, end_date, note, substitute_id
+DELETE /absences/{id} | Abwesenheit löschen |
 GET /workspaces/{id}/workload | Auslastung je Mitglied: offene, überfällige und bald fällige Aufgaben, geplante Zeit, Kapazität, Auslastung in Prozent | project_id
 GET /workspaces/{id}/distribution/suggest | Vorschläge, wer welche nicht zugewiesene Aufgabe übernehmen sollte (Auslastung und Erfahrung im Projekt); mit rebalance=1 auch Überhang überlasteter Personen | project_id, rebalance (0 oder 1)
 POST /workspaces/{id}/members | Mitglied hinzufügen (existierender Benutzer oder Einladung) | email

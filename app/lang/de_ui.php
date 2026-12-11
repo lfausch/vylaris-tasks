@@ -8,6 +8,7 @@ return [
     'nav.tasks' => 'Aufgaben',
     'nav.chat' => 'Chat',
     'nav.team' => 'Team',
+    'nav.absences' => 'Abwesenheiten',
     'nav.assistant' => 'Assistent',
     'nav.notifications' => 'Benachrichtigungen',
     'nav.inbox' => 'KI-Postfach',

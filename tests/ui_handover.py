@@ -13,7 +13,7 @@ def ok(c, m):
 a = Client(); consume(a, login(a, 'admin@example.test')); refresh_csrf(a)
 code, me = a.api('GET', '/me', expect=200); a.csrf = me['csrf']; AID = me['id']
 a.api('PATCH', '/admin/settings', {'ai': {'enabled': False, 'endpoint': '', 'model': ''}}, expect=200)
-wid = a.api('POST', '/workspaces', {'name': 'UI-Übergabe'}, expect=200)[1]['id']
+wid = a.api('POST', '/workspaces', {'name': 'Zeit-UI-Übergabe'}, expect=200)[1]['id']
 pid = a.api('POST', f'/workspaces/{wid}/projects', {'name': 'UI-P'}, expect=200)[1]['id']
 BOB = f'uiho{int(time.time())}@example.test'
 a.api('POST', '/invitations', {'email': BOB, 'workspace_id': wid}, expect=200)

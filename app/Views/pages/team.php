@@ -24,8 +24,10 @@
           <template x-if="c.user"><div class="mt-2.5">
             <div class="progress"><span :style="'width:'+Math.min(100,c.user.load_pct)+'%;background:'+levelColor(c.user.level)"></span></div>
             <div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-mute">
-              <span x-text="VT.fmtHours(c.user.planned_minutes)+' / '+(c.user.capacity_hours*2)+' h'"></span>
+              <span x-text="VT.fmtHours(c.user.planned_minutes)+' / '+VT.fmtHours(c.user.capacity_minutes)+' h'"></span>
               <span x-show="c.user.overdue" class="text-red-600"><span x-text="c.user.overdue"></span> <?= e(t('js.team_overdue')) ?></span>
+              <span x-show="c.user.absent_now" class="text-amber-600"><i class="bx bx-calendar-x align-middle"></i> <span x-text="c.user.absent_until ? VT.t('team_absent', {date: VT.fmtDate(c.user.absent_until)}) : ''"></span></span>
+              <span x-show="!c.user.absent_now && c.user.absent_days" x-text="VT.t('team_absent_days', {n: c.user.absent_days})"></span>
               <span x-show="c.user.unestimated"><span x-text="c.user.unestimated"></span> <?= e(t('js.team_unestimated')) ?></span>
             </div>
           </div></template>

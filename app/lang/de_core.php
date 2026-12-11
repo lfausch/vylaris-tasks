@@ -146,4 +146,13 @@ return [
     'handover.waits' => 'Wartet auf «{title}»',
     'handover.blocks' => 'Blockiert «{title}»',
     'handover.files' => 'Anhänge',
+    'absence.bad_date' => 'Bitte gültige Daten im Format JJJJ-MM-TT angeben.',
+    'absence.bad_type' => 'Ungültige Art der Abwesenheit.',
+    'absence.order' => 'Das Ende darf nicht vor dem Beginn liegen.',
+    'absence.too_long' => 'Eine Abwesenheit darf höchstens 400 Tage dauern.',
+    'absence.range' => 'Der abgefragte Zeitraum darf höchstens ein Jahr umfassen.',
+    'absence.forbidden' => 'Abwesenheiten anderer Personen darf nur ein Administrator eintragen.',
+    'absence.bad_user' => 'Unbekannte Person.',
+    'absence.bad_sub' => 'Die Vertretung muss eine andere, aktive Person aus einem gemeinsamen Workspace sein.',
+    'absence.notif_sub' => '{name} ist vom {from} bis {to} abwesend und hat dich als Vertretung eingetragen',
 ];

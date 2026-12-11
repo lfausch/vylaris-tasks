@@ -33,6 +33,13 @@ def plan(user, sysmsg):
         return [[('workload', {'workspace_id': one(user, 'ws')}), ('suggest_distribution', {'workspace_id': one(user, 'ws'), 'rebalance': True})]], 'Vorschläge erstellt.'
     if 'CHAT' in user:
         return [[('post_chat_message', {'channel_id': ch, 'text': 'Hinweis aus dem Assistenten'})]], 'Nachricht gesendet.'
+    if 'ABSNEU' in user:
+        d = re.findall(r'\d{4}-\d{2}-\d{2}', user)
+        return [[('create_absence', {'type': 'vacation', 'start_date': d[0], 'end_date': d[1], 'note': 'Skiferien', 'substitute_id': u})]], 'Eingetragen.'
+    if 'ABSLIST' in user:
+        return [[('list_absences', {})]], 'Das sind die Abwesenheiten.'
+    if 'ABSDEL' in user:
+        return [[('delete_absence', {'absence_id': one(user, 'abs')})]], 'Gelöscht.'
     if 'HANDOVER' in user:
         return [[('handover_task', {'task_id': t, 'to_user_id': u, 'note': 'Bitte heute noch anrufen'})]], 'Übergeben.'
     if 'ENDLOS' in user:

@@ -2,6 +2,14 @@
 
 Versionierung nach SemVer: die zweite Stelle steigt bei grossen Änderungen, die letzte bei kleinen.
 
+## [1.2.0] - 2026-12-11
+
+- Abwesenheiten: Urlaub, Krankheit, Weiterbildung und Sonstiges mit Zeitraum, Notiz und optionaler Vertretung (wird benachrichtigt). Eigene Seite mit Team-Kalender über sechs Wochen und der Liste eigener Einträge; Administratoren können Abwesenheiten für andere eintragen
+- Datenschutz: Andere sehen Zeitraum und Vertretung, Krankheit erscheint als «Sonstiges», die Notiz sehen nur die Person selbst und Administratoren
+- Abwesende Werktage verringern die Kapazität in der Team-Auslastung; durchgehend Abwesende erhalten keine Verteil-Vorschläge, und «Überlastung ausgleichen» verlagert ihre offenen Aufgaben. Die Team-Ansicht zeigt «abwesend bis», die Auswahl der zuständigen Person und die Übergabe weisen auf Abwesenheiten hin
+- Assistent: Werkzeuge `list_absences`, `create_absence` und `delete_absence` (Löschen nach Bestätigung, mit Rückgängig)
+- Neue Routen `GET/POST /api/v1/absences`, `PATCH/DELETE /api/v1/absences/{id}`; Migration `003_absences.sql`
+
 ## [1.1.1] - 2026-12-11
 
 - Aufgabenübergabe mit Übergabebericht: Im Aufgabenmenü «Aufgabe übergeben» wählt man eine Person und schreibt optional einen Hinweis. Der Assistent verfasst einen Bericht (Stand, Erledigt, Offen, Wichtig zu wissen, nächste Schritte), der als Kommentar an der Aufgabe steht. Die Aufgabe und offene Unteraufgaben gehen an die neue Person, sie wird benachrichtigt. Mit Vorschau; ohne KI oder bei Ausfall wird der Bericht aus den Aufgabendaten erstellt

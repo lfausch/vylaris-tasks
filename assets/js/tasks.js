@@ -138,6 +138,7 @@
       async loadActivity() { this.activity = await VT.get('/tasks/' + this.t.id + '/activities'); },
       _reloadActivity() { if (this.tab === 'activity') this.loadActivity(); },
 
+      hoAbsent() { const m = this.ho && this.ho.to ? this.meta.members.find((x) => x.id === +this.ho.to) : null; return m && m.absent_until ? m.absent_until : null; },
       openHandover() { this.ho = { to: 0, note: '', ai: true, sub: true, report: null, busy: false }; },
       _hoBody(extra) { const h = this.ho; return Object.assign({ to_user_id: h.to, note: h.note, use_ai: h.ai, with_subtasks: h.sub }, extra || {}); },
       async previewHandover() { const h = this.ho; h.busy = true; try { h.report = await VT.post('/tasks/' + this.t.id + '/handover', this._hoBody({ preview: 1 })); } catch (e) { /* Hinweis erfolgt */ } finally { h.busy = false; } },

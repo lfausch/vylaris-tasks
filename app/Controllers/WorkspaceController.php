@@ -108,9 +108,11 @@ final class WorkspaceController
 
     public static function members(int $wid): array
     {
-        return array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'color' => $u['color'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null,
+        $rows = DB::all('SELECT u.id,u.name,u.email,u.color,u.avatar,u.job_title,u.last_seen FROM vt_users u JOIN vt_workspace_members m ON m.user_id=u.id WHERE m.workspace_id=? AND u.active=1 ORDER BY u.name', [$wid]);
+        $abs = \VT\Services\AbsenceService::currentlyAbsent(array_map(fn($u) => (int)$u['id'], $rows));
+        return array_map(fn($u) => ['absent_until' => $abs[(int)$u['id']]['until'] ?? null, 'substitute_id' => $abs[(int)$u['id']]['substitute_id'] ?? null, 'id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'color' => $u['color'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null,
             'job_title' => $u['job_title'], 'online' => $u['last_seen'] && strtotime($u['last_seen']) > time() - 120],
-            DB::all('SELECT u.id,u.name,u.email,u.color,u.avatar,u.job_title,u.last_seen FROM vt_users u JOIN vt_workspace_members m ON m.user_id=u.id WHERE m.workspace_id=? AND u.active=1 ORDER BY u.name', [$wid]));
+            $rows);
     }
 
     public static function workload(Request $r, array $p): array

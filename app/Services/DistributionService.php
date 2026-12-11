@@ -8,7 +8,7 @@ use VT\Core\DB;
 /**
  * Auslastung je Person und Vorschläge zur Aufgabenverteilung.
  * Die Berechnung ist bewusst einfach und nachvollziehbar: offene Aufgaben (geschätzte Minuten, sonst 60) im Verhältnis zur
- * Kapazität der nächsten zwei Wochen (Wochenstunden aus dem Profil, Standard 40).
+ * Kapazität der nächsten zwei Wochen (Wochenstunden aus dem Profil, Standard 40, abzüglich eingetragener Abwesenheiten).
  */
 final class DistributionService
 {
@@ -35,6 +35,12 @@ final class DistributionService
         $by = [];
         foreach ($rows as $t) $by[(int)$t['assignee_id']][] = $t;
         $tracked = array_column(DB::all('SELECT te.user_id, SUM(te.minutes) mins FROM vt_time_entries te JOIN vt_tasks t ON t.id=te.task_id WHERE t.workspace_id=? AND te.started_at >= ? GROUP BY te.user_id', [$wid, date('Y-m-d', strtotime('-7 days'))]), 'mins', 'user_id');
+        // Abwesenheiten der nächsten zwei Wochen verringern die Kapazität (Werktage Mo–Fr)
+        $wFrom = $today; $wTo = date('Y-m-d', strtotime("+" . (self::WINDOW_WEEKS * 7 - 1) . ' days'));
+        $workdays = max(1, AbsenceService::workdays($wFrom, $wTo));
+        $ids = array_map(fn($u) => (int)$u['id'], $members);
+        $missed = AbsenceService::missedDays($ids, $wFrom, $wTo);
+        $absNow = AbsenceService::currentlyAbsent($ids, $today);
         $out = [];
         foreach ($members as $u) {
             $list = $by[(int)$u['id']] ?? [];
@@ -48,13 +54,15 @@ final class DistributionService
                 if ((int)$t['priority'] >= 3) $high++;
             }
             $cap = self::capacityHours($u['prefs']);
-            $capMin = $cap * 60 * self::WINDOW_WEEKS;
-            $pct = (int)round($planned / $capMin * 100);
+            $miss = min($workdays, (int)($missed[(int)$u['id']] ?? 0));
+            $capMin = (int)round($cap * 60 * self::WINDOW_WEEKS * ($workdays - $miss) / $workdays);
+            $pct = $capMin > 0 ? (int)round($planned / $capMin * 100) : ($planned > 0 ? 200 : 0);
             $out[] = [
                 'id' => (int)$u['id'], 'name' => $u['name'], 'color' => $u['color'], 'job_title' => $u['job_title'],
                 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null,
                 'open' => count($list), 'overdue' => $overdue, 'due_7d' => $due7, 'high_priority' => $high, 'unestimated' => $unest,
                 'planned_minutes' => $planned, 'tracked_minutes_7d' => (int)($tracked[$u['id']] ?? 0), 'capacity_hours' => $cap,
+                'capacity_minutes' => $capMin, 'absent_days' => $miss, 'absent_now' => isset($absNow[(int)$u['id']]), 'absent_until' => $absNow[(int)$u['id']]['until'] ?? null,
                 'load_pct' => $pct, 'level' => $pct > 100 ? 'over' : ($pct >= 70 ? 'high' : ($pct >= 30 ? 'ok' : 'free')),
             ];
         }
@@ -71,7 +79,7 @@ final class DistributionService
         $members = self::workload($wid);
         if (!$members) return ['suggestions' => [], 'load' => []];
         $state = [];
-        foreach ($members as $m) $state[$m['id']] = ['m' => $m, 'cap' => $m['capacity_hours'] * 60 * self::WINDOW_WEEKS, 'load' => $m['planned_minutes'], 'added' => 0];
+        foreach ($members as $m) $state[$m['id']] = ['m' => $m, 'cap' => $m['capacity_minutes'], 'load' => $m['planned_minutes'], 'added' => 0];
 
         $pf = $projectId ? ' AND t.project_id=' . (int)$projectId : '';
         $openCond = "t.archived=0 AND t.completed_at IS NULL AND (s.kind IS NULL OR s.kind IN ('open','active'))";
@@ -111,6 +119,7 @@ final class DistributionService
             $best = null; $bestScore = INF; $why = '';
             foreach ($state as $uid => $s) {
                 if (isset($t['from']) && (int)$t['from'] === $uid) continue;
+                if ($s['cap'] <= 0) continue; // in den nächsten zwei Wochen durchgehend abwesend
                 $ratio = ($s['load'] + $min) / $s['cap'];
                 $n = $exp[(int)$t['project_id']][$uid] ?? 0;
                 $score = $ratio - min(0.15, $n * 0.03);
@@ -124,7 +133,7 @@ final class DistributionService
                 'priority' => (int)$t['priority'], 'due_date' => $t['due_date'], 'minutes' => $min,
                 'from_id' => isset($t['from']) ? (int)$t['from'] : null,
                 'assignee_id' => $best, 'assignee_name' => $state[$best]['m']['name'], 'reason' => $why,
-                'load_after_pct' => (int)round($state[$best]['load'] / $state[$best]['cap'] * 100),
+                'load_after_pct' => (int)round($state[$best]['load'] / max(1, $state[$best]['cap']) * 100),
             ];
         }
         return ['suggestions' => $out, 'load' => self::loadView($state)];
@@ -133,7 +142,7 @@ final class DistributionService
     private static function loadView(array $state): array
     {
         $o = [];
-        foreach ($state as $uid => $s) $o[] = ['id' => $uid, 'name' => $s['m']['name'], 'before_pct' => $s['m']['load_pct'], 'after_pct' => (int)round($s['load'] / $s['cap'] * 100), 'added' => $s['added']];
+        foreach ($state as $uid => $s) $o[] = ['id' => $uid, 'name' => $s['m']['name'], 'before_pct' => $s['m']['load_pct'], 'after_pct' => $s['cap'] > 0 ? (int)round($s['load'] / $s['cap'] * 100) : $s['m']['load_pct'], 'added' => $s['added']];
         return $o;
     }
 }

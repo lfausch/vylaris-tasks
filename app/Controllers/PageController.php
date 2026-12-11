@@ -78,6 +78,11 @@ final class PageController
         self::render('project', ['title' => $proj['name'], 'nav' => 'ws' . $proj['workspace_id'], 'wid' => (int)$proj['workspace_id'], 'boot' => ['wid' => (int)$proj['workspace_id'], 'pid' => (int)$proj['id'], 'task' => $r->int('task'), 'tab' => $r->str('tab')]]);
     }
 
+    public static function absences(Request $r): void
+    {
+        self::render('absences', ['title' => t('nav.absences'), 'nav' => 'absences']);
+    }
+
     public static function notifications(Request $r): void
     {
         self::render('notifications', ['title' => t('nav.notifications'), 'nav' => 'notifications']);
