@@ -31,6 +31,8 @@ PATCH /workspaces/{id} | Workspace ändern | name, color, icon, description
 DELETE /workspaces/{id} | Workspace samt Inhalt löschen (nur Ersteller oder Admin)
 GET /workspaces/{id}/meta | Status, Labels, Felder, Mitglieder, gespeicherte Ansichten in einem Aufruf
 GET /workspaces/{id}/members | Mitglieder
+GET /workspaces/{id}/workload | Auslastung je Mitglied: offene, überfällige und bald fällige Aufgaben, geplante Zeit, Kapazität, Auslastung in Prozent | project_id
+GET /workspaces/{id}/distribution/suggest | Vorschläge, wer welche nicht zugewiesene Aufgabe übernehmen sollte (Auslastung und Erfahrung im Projekt); mit rebalance=1 auch Überhang überlasteter Personen | project_id, rebalance (0 oder 1)
 POST /workspaces/{id}/members | Mitglied hinzufügen (existierender Benutzer oder Einladung) | email
 DELETE /workspaces/{id}/members/{uid} | Mitglied entfernen
 POST /workspaces/{id}/statuses | Status anlegen | name, color, kind (open, active, done, archived)
@@ -107,6 +109,12 @@ GET /notifications/count | Anzahl ungelesener Benachrichtigungen
 POST /notifications/read | Als gelesen markieren (ohne ids: alle) | ids[]
 POST /notifications/{id}/read | Eine Benachrichtigung als gelesen markieren
 ## Chat
+GET /assistant/channel | Privaten Assistenten-Kanal der Person holen (legt ihn bei Bedarf an) mit Schnellaktionen
+POST /assistant/jobs/{id}/run | Wartenden Assistenten-Auftrag ausführen und auf die Antwort warten (die Nachricht liefert nach dem Senden `ai_job`)
+GET /assistant/actions | Protokoll der Assistenten-Aktionen der Person | limit
+POST /assistant/actions/{id}/confirm | Vom Assistenten vorgeschlagene Aktion (Löschen, Sammeländerung) bestätigen und ausführen
+POST /assistant/actions/{id}/reject | Vorgeschlagene Aktion verwerfen
+POST /assistant/actions/{id}/undo | Bereits ausgeführte Assistenten-Aktion rückgängig machen
 GET /chat/channels | Kanäle (global, Workspace, Projekt) mit ungelesenen Nachrichten
 GET /chat/channels/{id}/messages | Nachrichten | before, limit
 GET /chat/channels/{id}/poll | Long-Polling auf neue Nachrichten, Änderungen und Tippanzeige | after, since, thread, wait (max. 20 s)

@@ -36,7 +36,8 @@ final class UserController
         if ($r->input('color') !== null) $d['color'] = valid_color($r->str('color'));
         if (is_array($r->input('prefs'))) {
             $cur = $u['prefs'] ? (json_decode((string)$u['prefs'], true) ?: []) : [];
-            $allowed = ['theme', 'email', 'mute', 'dashboard', 'sidebar_collapsed', 'default_view'];
+            $allowed = ['theme', 'email', 'mute', 'dashboard', 'sidebar_collapsed', 'default_view', 'capacity_hours'];
+            if (isset($r->input('prefs')['capacity_hours'])) { $c = (int)$r->input('prefs')['capacity_hours']; $in_c = max(4, min(80, $c ?: 40)); $r->body['prefs']['capacity_hours'] = $in_c; }
             $in = array_intersect_key($r->input('prefs'), array_flip($allowed));
             if (isset($in['theme']) && !in_array($in['theme'], ['default', 'light', 'dark', 'system'], true)) unset($in['theme']);
             $d['prefs'] = json_encode(array_merge($cur, $in), JSON_UNESCAPED_UNICODE);
@@ -58,8 +59,9 @@ final class UserController
     /** Alle aktiven Benutzer der Installation (für @Mentions im globalen Chat). */
     public static function index(Request $r): array
     {
-        return array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'color' => $u['color'], 'job_title' => $u['job_title'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null, 'online' => $u['last_seen'] && strtotime($u['last_seen']) > time() - 120],
-            DB::all('SELECT id,name,color,job_title,avatar,last_seen FROM vt_users WHERE active=1 ORDER BY name'));
+        $showBot = \VT\Services\AssistantService::enabled();
+        return array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'color' => $u['color'], 'job_title' => $u['is_assistant'] ? t('ai.role') : $u['job_title'], 'is_assistant' => (bool)$u['is_assistant'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null, 'online' => $u['last_seen'] && strtotime($u['last_seen']) > time() - 120],
+            DB::all('SELECT id,name,color,job_title,avatar,last_seen,is_assistant FROM vt_users WHERE active=1' . ($showBot ? ' OR is_assistant=1' : '') . ' ORDER BY name'));
     }
 
     // ---- Einladungen

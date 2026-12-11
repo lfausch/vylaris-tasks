@@ -54,6 +54,10 @@ final class Access
     {
         $c = DB::one('SELECT * FROM vt_channels WHERE id=?', [$cid]);
         if (!$c) throw new HttpError(404, t('err.not_found'), 'not_found');
+        if ($c['type'] === 'assistant') {
+            if ((int)$c['owner_id'] !== $uid) throw new HttpError(404, t('err.not_found'), 'not_found');
+            return $c;
+        }
         if ($c['type'] !== 'global' && !self::isMember((int)$c['workspace_id'], $uid)) throw new HttpError(404, t('err.not_found'), 'not_found');
         return $c;
     }

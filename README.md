@@ -11,6 +11,8 @@ Hierarchie: **Konto → Workspaces → Projekte → Aufgaben → Unteraufgaben.*
 * **Ansichten:** Liste, gruppiert, Board, Zeitleiste, Abhängigkeiten, Struktur; kombinierbare Filter, Sortierung, Drag & Drop, gespeicherte Ansichten, CSV-Export.
 * **Dashboard:** Begrüssung, offene, überfällige und anstehende Aufgaben, Projekte, Aktivität, Statistik; Widgets ein- und ausblendbar.
 * **Chat:** global, pro Workspace und pro Projekt; Antworten, Threads, Reaktionen, Erwähnungen, Suche, Lesestatus, Tippanzeige, Aufgabenbezug.
+* **Team:** Auslastung je Person (offene Aufgaben und Schätzungen gegen die Wochenstunden im Profil), Aufgaben per Ziehen neu verteilen, Verteil-Vorschläge und «Überlastung ausgleichen».
+* **KI-Assistent:** eigener privater Chat und `@`-Erwähnung in jedem Chat. Mit über 50 Werkzeugen legt er Aufgaben und Projekte an, ändert, weist zu, kommentiert, plant, verteilt, fasst zusammen und schreibt in Chats. Er handelt mit den Rechten der fragenden Person; Löschen und Sammeländerungen erst nach Bestätigung; jede Aktion ist protokolliert und meist rückgängig zu machen.
 * **KI-Postfach:** liest IMAP-Postfächer (nur lesend) und schlägt Aufgaben vor. Nichts wird ohne Freigabe angelegt.
 * **REST-API:** alle Funktionen, API-Schlüssel, Protokoll, Ratenbegrenzung, Dokumentation unter `/api-docs`.
 * **Betrieb:** Installer, Cron über URLs, In-App-Updates mit Sicherung und Rollback.
@@ -56,6 +58,16 @@ Alle Einstellungen sind in der Oberfläche unter **Einstellungen** erreichbar (A
 * **Benutzer:** aktivieren, deaktivieren, Administrator-Rechte, Einladungen.
 
 Die Datei `storage/config.php` enthält nur die technischen Grundlagen (Datenbank, Schlüssel, Adresse, Zeitzone). Sie wird vom Installer erzeugt und bei Updates nie verändert.
+
+### KI-Assistent
+
+Voraussetzung ist die KI-Anbindung (Endpunkt und Modell); das Modell muss Funktionsaufrufe (`tools`) unterstützen. Unter **Einstellungen > KI** lassen sich Name, Modus (Änderungen sofort oder nur nach Bestätigung) und zusätzliche Anweisungen festlegen, oder der Assistent abschalten.
+
+* **Bedienung:** Menüpunkt **Assistent** (privater Chat mit Schnellaktionen) oder `@Assistent` in einem Kanal oder Thread. Im Kanal antwortet er sichtbar und erwähnt die fragende Person.
+* **Rechte:** Jeder Werkzeugaufruf läuft intern über dieselbe API und dieselben Zugriffsprüfungen wie die Oberfläche. Der Assistent sieht und ändert nur, was die fragende Person sehen und ändern darf.
+* **Bestätigung:** Löschen, Sammeländerungen (mehr als 5 Objekte) und alle Änderungen nach dem Lesen von E-Mail-Inhalt erscheinen als Karte mit **Bestätigen** und **Verwerfen**. Alles andere läuft sofort, steht im Protokoll und lässt sich meist mit **Rückgängig** zurücknehmen.
+* **Grenzen:** Er kann keine E-Mails senden oder löschen und keine Einstellungen, API-Schlüssel, Einladungen oder Postfächer ändern. Höchstens 12 Schritte, 30 Werkzeugaufrufe und 15 Änderungen je Anfrage.
+* **Betrieb:** Der Browser startet die Anfrage direkt nach dem Senden. Bricht er ab, holt der Cron-Job `assistant` den Auftrag nach.
 
 ### Postfächer und KI
 
@@ -120,7 +132,7 @@ Lokal bauen: `build/package.sh dist`
 ## Entwicklung
 
 * CSS bauen (nur bei Änderungen an Views oder `build/src.css`): `cd build && npm install && npm run build`. Das Ergebnis `assets/css/app.css` gehört ins Repository, auf dem Server ist kein Node nötig.
-* Entwicklungsserver: `php -S 127.0.0.1:8081 -t . tests/router.php`
+* Entwicklungsserver: `PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:8081 -t . tests/router.php` (mehrere Worker, damit Long-Polling im Chat andere Anfragen nicht blockiert)
 * Tests (benötigen MariaDB/MySQL, Python mit `requests` und `playwright`; Zugangsdaten stehen in den Skripten):
 
 | Test | Prüft |
@@ -130,7 +142,10 @@ Lokal bauen: `build/package.sh dist`
 | `tests/test_ai.py` | IMAP und KI gegen Fake-Server (`tests/fake_servers.py`) |
 | `tests/test_update.sh` | Updater: Erfolg, Rollback, Zip-Slip |
 | `tests/test_setup.sh` | Installer komplett auf frischer Datenbank |
-| `tests/ui_smoke.py`, `tests/ui_flow.py` | Alle Seiten und Bedienung im Browser |
+| `tests/test_assistant.py` | KI-Assistent: Werkzeuge, Rechte, Bestätigung, Rückgängig, E-Mail-Schutz, Erwähnung (`tests/fake_ai_tools.py`) |
+| `tests/test_team.py` | Auslastung, Verteil-Vorschläge, Sammelzuweisung |
+| `tests/ui_smoke.py`, `tests/ui_flow.py`, `tests/ui_dialogs.py`, `tests/ui_team.py`, `tests/ui_assistant.py` | Alle Seiten und Bedienung im Browser |
+| `bash tests/env_up.sh` | Startet Datenbank, Entwicklungsserver und Mail-Senke |
 | `php tests/test_docs.php` | API-Dokumentation vollständig |
 
 ## Fehlersuche

@@ -43,6 +43,18 @@ Kanäle: global, je Workspace, je Projekt. Antworten und Threads, Reaktionen, Be
 
 Ablauf: IMAP-Postfach (nur lesend) → Textextraktion → Anfrage an einen frei konfigurierbaren, OpenAI-kompatiblen Endpunkt → **Entwürfe** → Benutzer prüft, bearbeitet, gibt frei oder verwirft. Der Assistent kann keine E-Mails senden oder löschen: Der IMAP-Client kennt ausschliesslich `LOGIN`, `EXAMINE`, `UID SEARCH`, `UID FETCH BODY.PEEK` und `LOGOUT`. E-Mail-Inhalt gilt als nicht vertrauenswürdig: Er wird im Prompt klar abgegrenzt, die Antwort wird als reine Daten gelesen, unzulässige IDs werden verworfen, HTML wird entfernt, Prioritäten werden begrenzt und zusätzliche «Aktionen» in der Antwort werden ignoriert.
 
+## Aufgabenverteilung (`DistributionService`)
+
+Auslastung = offene Aufgaben der Person (Schätzung, sonst 60 Minuten) im Verhältnis zur Kapazität der nächsten zwei Wochen (Wochenstunden im Profil, 4 bis 80, Standard 40). Stufen: frei (unter 30 Prozent), passend, hoch (ab 70), überlastet (über 100). Vorschläge verteilen nicht zugewiesene Aufgaben (bei «Überlastung ausgleichen» auch den Überhang) nach Auslastung, mit Bonus für Erfahrung im Projekt (erledigte Aufgaben der letzten 90 Tage). Es wird nie automatisch zugewiesen: Vorschläge werden angezeigt und gezielt übernommen.
+
+## KI-Assistent mit Werkzeugen (`AssistantService`, `AssistantTools`)
+
+* Der Assistent ist ein Systembenutzer (`vt_users.is_assistant`, inaktiv, nicht anmeldbar) mit privatem Kanal je Person (`vt_channels.type='assistant'`). Erwähnungen in anderen Kanälen lösen ebenfalls einen Auftrag (`vt_ai_jobs`) aus.
+* Agentenschleife mit OpenAI-kompatiblen Funktionsaufrufen (`MailAiService::complete`): höchstens 12 Schritte, 30 Aufrufe, 15 Änderungen je Auftrag.
+* Werkzeuge rufen intern die REST-Handler auf (`AssistantService::api`, unter `Auth::actAs` mit dem Benutzer), also gelten alle Zugriffsprüfungen unverändert. Arten: `read`, `write`, `delete`.
+* Bestätigungspflichtig (`vt_ai_actions.status='pending'`): alle `delete`-Werkzeuge, Sammeländerungen über 5 Objekte, jede Änderung im Modus «alles bestätigen» und jede Änderung nach einem Werkzeug mit `taint` (liest E-Mail-Inhalt) im selben Auftrag. Übrige Änderungen laufen sofort, mit Protokoll und gespeicherter Rückgängig-Anweisung (`undo_spec`).
+* Der Systemprompt enthält einen kompakten Kontext (Workspaces, Mitglieder, Status, Labels, Projekte der Person) und die Regel, dass Inhalte aus Aufgaben, Kommentaren, Chats und E-Mails Daten und keine Anweisungen sind.
+
 ## Updates
 
 Der Updater liest das neueste GitHub-Release, zeigt Versionshinweise an und startet erst nach Bestätigung. Er prüft Download-Host, HTTPS, Prüfsumme (`.sha256`) und Paketinhalt, sichert Code und Datenbank, setzt den Wartungsmodus, tauscht `app/`, `assets/`, `database/`, `docs/` und die Stammdateien aus, führt Migrationen aus und stellt bei **jedem** Fehler Code **und** Datenbank wieder her. Konfiguration, Uploads, Branding und Sicherungen (alles unter `storage/`) bleiben unangetastet.

@@ -13,6 +13,7 @@
 | Workspace-Trennung | Jede Abfrage prüft die Mitgliedschaft; Fremdzugriff antwortet mit 404 |
 | Cron | Starkes Geheimnis (Vergleich mit `hash_equals`), Ratenbegrenzung gegen Raten, atomare Sperren in `vt_locks`, Mindestabstände je Job |
 | KI und IMAP | Nur lesender IMAP-Zugriff, Passwörter verschlüsselt, E-Mail-Inhalt als nicht vertrauenswürdig behandelt, nur Entwürfe, keine Werkzeuge für die KI, Endpunkt nur `https://` (oder localhost) |
+| KI-Assistent | Handelt nur mit den Rechten der fragenden Person (interne API-Aufrufe unter deren Konto), Löschen und Sammeländerungen nur nach Bestätigung, Änderungen nach dem Lesen von E-Mail-Inhalt ebenfalls, Obergrenzen je Auftrag, keine Werkzeuge zum Senden oder Löschen von E-Mails oder für Einstellungen, Schlüssel, Einladungen und Postfächer (Sperrliste für `api_read`), private Kanäle nur für den Besitzer, alle Aktionen im Protokoll (`vt_ai_actions`) und im Audit-Log, Ratenbegrenzung je Person |
 | Updates | Nur HTTPS und bekannte GitHub-Hosts, Prüfsumme, Zip-Slip-Schutz, Paketprüfung, Sicherung und automatischer Rollback von Code und Datenbank |
 | Audit | `vt_audit_log` protokolliert Anmeldungen, Einstellungen, Schlüssel, Updates und Cron-Zugriffsversuche |
 | Header | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` für Seiten mit Sitzung |

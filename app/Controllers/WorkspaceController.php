@@ -113,6 +113,22 @@ final class WorkspaceController
             DB::all('SELECT u.id,u.name,u.email,u.color,u.avatar,u.job_title,u.last_seen FROM vt_users u JOIN vt_workspace_members m ON m.user_id=u.id WHERE m.workspace_id=? AND u.active=1 ORDER BY u.name', [$wid]));
     }
 
+    public static function workload(Request $r, array $p): array
+    {
+        Access::workspace(Auth::id(), (int)$p['id']);
+        $pid = $r->int('project_id');
+        if ($pid) Access::project(Auth::id(), $pid);
+        return \VT\Services\DistributionService::workload((int)$p['id'], $pid);
+    }
+
+    public static function distributionSuggest(Request $r, array $p): array
+    {
+        Access::workspace(Auth::id(), (int)$p['id']);
+        $pid = $r->int('project_id');
+        if ($pid) { $proj = Access::project(Auth::id(), $pid); if ((int)$proj['workspace_id'] !== (int)$p['id']) throw new HttpError(422, t('err.invalid'), 'validation'); }
+        return \VT\Services\DistributionService::suggest((int)$p['id'], $pid, (bool)$r->int('rebalance', 0));
+    }
+
     public static function membersIndex(Request $r, array $p): array
     {
         Access::workspace(Auth::id(), (int)$p['id']);

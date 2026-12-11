@@ -2,6 +2,16 @@
 
 Versionierung nach SemVer: die zweite Stelle steigt bei grossen Änderungen, die letzte bei kleinen.
 
+## [1.1.0] - 2026-12-11
+
+- KI-Assistent mit über 50 Werkzeugen: eigener privater Chat, `@`-Erwähnung in jedem Kanal und Thread, Schnellaktionen. Er legt Aufgaben und Projekte an, ändert, weist zu, kommentiert, plant, fasst zusammen, wertet aus und schreibt in Chats. Er handelt mit den Rechten der fragenden Person. Löschen und Sammeländerungen nur nach Bestätigung, Aktionskarten mit Rückgängig, Protokoll, Schutz vor Anweisungen in E-Mails, Obergrenzen je Anfrage
+- Einstellungen für den Assistenten (Name, Modus, zusätzliche Anweisungen, abschaltbar) und Cron-Job `assistant`
+- Team-Seite: Auslastung je Person, Aufgaben per Ziehen neu verteilen, Verteil-Vorschläge, Überlastung ausgleichen; Wochenstunden im Profil
+- Behoben: Die Projektstatus «Pausiert» und «Abgeschlossen» wurden von der Oberfläche nicht übernommen
+- KI-Anbindung: Basisadressen werden automatisch zu `/chat/completions` ergänzt, Fehlermeldungen nennen die aufgerufene Adresse
+- Dialoge: Hintergrund lag über Bestätigungsdialogen
+- KI-Postfach: gebündelte Benachrichtigungsmail für neue Entwürfe
+
 ## [1.0.0] - 2026-12-11
 
 Erste vollständige Version.

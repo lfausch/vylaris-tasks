@@ -3,7 +3,7 @@
   'use strict';
   const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b', '#f97316'];
   const ICONS = ['folder', 'briefcase', 'rocket', 'bulb', 'target-lock', 'code-alt', 'palette', 'bar-chart-alt-2', 'wrench', 'shield-quarter', 'mobile-alt', 'globe', 'cart', 'book', 'camera', 'heart'];
-  const PSTATUS = [['planned', 'Geplant'], ['active', 'Aktiv'], ['paused', 'Pausiert'], ['done', 'Abgeschlossen'], ['archived', 'Archiviert']];
+  const PSTATUS = [['planned', 'Geplant'], ['active', 'Aktiv'], ['on_hold', 'Pausiert'], ['completed', 'Abgeschlossen'], ['archived', 'Archiviert']];
   const ALLW = [
     { k: 'stats', label: 'Überblick', icon: 'bx-pulse', span: 'lg:col-span-3' },
     { k: 'overdue', label: 'Überfällig', icon: 'bx-error-circle', span: '' },
@@ -16,6 +16,51 @@
   ];
 
   document.addEventListener('alpine:init', () => {
+
+    // ---------------- Team: Auslastung und Aufgabenverteilung
+    Alpine.data('teamPage', (wid) => ({
+      PRIO: VT.PRIO, wid, loading: true, projectId: '', projects: [], members: [], people: [], tasks: [], over: null, drag: null, today: VT.today(),
+      sug: { open: false, loading: false, applying: false, rebalance: false, items: [], load: [] },
+      async init() {
+        try { this.projects = (await VT.get('/workspaces/' + wid + '/projects')).filter((p) => !['archived', 'completed'].includes(p.status)); await this.load_(); } finally { this.loading = false; }
+        window.addEventListener('task-changed', () => this.load_(true)); window.addEventListener('task-created', () => this.load_(true));
+      },
+      load() { return this.load_(); },
+      async load_(quiet) {
+        const q = this.projectId ? '?project_id=' + this.projectId : '';
+        const [load, tasks] = await Promise.all([VT.get('/workspaces/' + wid + '/workload' + q, { silent: !!quiet }), VT.get('/workspaces/' + wid + '/tasks?open=1', { silent: !!quiet })]);
+        this.people = load; this.members = load; this.tasks = tasks.filter((t) => !t.parent_id && (!this.projectId || t.project_id === +this.projectId));
+      },
+      get columns() {
+        const byU = {}; this.tasks.forEach((t) => { (byU[t.assignee_id || 0] = byU[t.assignee_id || 0] || []).push(t); });
+        const rank = (t) => [-t.priority, t.due_date || '9999'];
+        const sort = (a) => a.sort((x, y) => { const p = rank(x), q = rank(y); return p[0] - q[0] || (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0); });
+        const cols = this.people.map((u) => ({ key: 'u' + u.id, id: u.id, user: u, label: u.name, sub: (u.job_title ? u.job_title + ' · ' : '') + u.open + ' ' + VT.t('team_open'), tasks: sort(byU[u.id] || []) }));
+        cols.unshift({ key: 'u0', id: null, user: null, label: VT.t('team_unassigned'), sub: (byU[0] || []).length + ' ' + VT.t('team_open'), tasks: sort(byU[0] || []) });
+        return cols;
+      },
+      levelClass(l) { return { over: 'bg-red-500/15 text-red-600', high: 'bg-amber-500/15 text-amber-600', ok: 'bg-emerald-500/15 text-emerald-600', free: 'bg-sky-500/15 text-sky-600' }[l] || ''; },
+      levelColor(l) { return { over: '#ef4444', high: '#f59e0b', ok: '#10b981', free: '#0ea5e9' }[l] || '#94a3b8'; },
+      projectName(id) { const p = this.projects.find((x) => x.id === id); return p ? p.name : ''; },
+      nameOf(id) { const u = this.members.find((x) => x.id === id); return u ? u.name : ''; },
+      async drop(c) {
+        const t = this.drag; this.over = null; this.drag = null; if (!t || (t.assignee_id || null) === c.id) return;
+        const prev = t.assignee_id; t.assignee_id = c.id;
+        try { await VT.post('/tasks/' + t.id + '/move', { assignee_id: c.id }); VT.toast(c.id ? VT.t('team_assigned', { name: c.label }) : VT.t('team_unassigned_done')); await this.load_(true); }
+        catch (e) { t.assignee_id = prev; }
+      },
+      async openSuggest(rebalance) {
+        Object.assign(this.sug, { open: true, loading: true, rebalance, items: [], load: [] });
+        try { const r = await VT.get('/workspaces/' + wid + '/distribution/suggest?rebalance=' + (rebalance ? 1 : 0) + (this.projectId ? '&project_id=' + this.projectId : '')); this.sug.items = r.suggestions.map((s) => Object.assign(s, { take: true })); this.sug.load = r.load; }
+        finally { this.sug.loading = false; }
+      },
+      async applySuggestions() {
+        const by = {}; this.sug.items.filter((s) => s.take).forEach((s) => { (by[s.assignee_id] = by[s.assignee_id] || []).push(s.task_id); });
+        this.sug.applying = true;
+        try { for (const uid of Object.keys(by)) await VT.post('/tasks/bulk', { ids: by[uid], changes: { assignee_id: +uid } }); VT.toast(VT.t('team_applied')); this.sug.open = false; await this.load_(true); }
+        finally { this.sug.applying = false; }
+      },
+    }));
     // ---------------- Dashboard
     Alpine.data('dashboard', () => ({
       ALL: ALLW, loading: true, data: { open: 0, overdue: [], today: [], week: [], projects: [], activities: [], stats: { done_by_day: {}, minutes_week: 0, done_total: 0, drafts: 0 }, hasWorkspaces: true }, notifs: [],
@@ -59,7 +104,7 @@
     // ---------------- Workspace-Übersicht
     Alpine.data('workspacePage', (wid) => ({
       COLORS, ICONS, ws: null, meta: { members: [], templates: [] }, projects: [], activities: [], filter: 'active', loading: true, modal: false, form: { name: '', start_date: '', end_date: '', template_id: '', color: COLORS[0], icon: 'folder' },
-      get shown() { const f = this.filter; return this.projects.filter((p) => (f === 'active' ? ['active', 'paused'].includes(p.status) : p.status === f)); },
+      get shown() { const f = this.filter; return this.projects.filter((p) => (f === 'active' ? ['active', 'on_hold'].includes(p.status) : p.status === f)); },
       statusLabel(s) { return (PSTATUS.find((x) => x[0] === s) || [0, s])[1]; },
       async init() {
         try { this.meta = await VT.meta(wid); this.ws = this.meta.workspace; this.projects = await VT.get('/workspaces/' + wid + '/projects'); this.activities = await VT.get('/workspaces/' + wid + '/activities'); if (!this.shown.length && this.projects.length) this.filter = this.projects.some((p) => p.status === 'planned') ? 'planned' : 'done'; } catch (e) { /* Hinweis */ } finally { this.loading = false; }
@@ -149,7 +194,7 @@
 
     // ---------------- Einstellungen
     Alpine.data('settingsPage', (tab, isAdmin) => ({
-      COLORS, tab: tab || 'profile', me: VT.me, isAdmin, profile: { name: VT.me.name, job_title: VT.me.job_title || '', color: VT.me.color, theme: (VT.me.prefs || {}).theme || 'default', email_notifications: (VT.me.prefs || {}).email !== false },
+      COLORS, tab: tab || 'profile', me: VT.me, isAdmin, profile: { name: VT.me.name, job_title: VT.me.job_title || '', color: VT.me.color, theme: (VT.me.prefs || {}).theme || 'default', email_notifications: (VT.me.prefs || {}).email !== false, capacity_hours: (VT.me.prefs || {}).capacity_hours || 40 },
       invites: [], inv: { email: '', workspace_id: '' }, keys: [], newKey: '', createdKey: '', log: null, logRows: [], adm: null, users: [], audit: [], upd: null, busy: false, smtpMsg: { ok: false, text: '', log: '' }, aiMsg: { ok: false, text: '' },
       get sections() { const s = [{ k: 'profile', label: 'Profil', icon: 'bx-user' }, { k: 'invites', label: 'Einladungen', icon: 'bx-user-plus' }, { k: 'api', label: 'API-Schlüssel', icon: 'bx-key' }]; if (this.isAdmin) s.push({ k: 'branding', label: 'Branding', icon: 'bx-palette' }, { k: 'smtp', label: 'E-Mail (SMTP)', icon: 'bx-mail-send' }, { k: 'ai', label: 'KI-Assistent', icon: 'bx-bot' }, { k: 'cron', label: 'Cron & System', icon: 'bx-time-five' }, { k: 'users', label: 'Benutzer', icon: 'bx-group' }, { k: 'audit', label: 'Audit-Log', icon: 'bx-shield-quarter' }, { k: 'update', label: 'Updates', icon: 'bx-cloud-download' }); return s; },
       async init() { this.$watch('tab', (v) => this.enter(v)); await this.enter(this.tab); },
@@ -164,7 +209,7 @@
           if (this.isAdmin && v === 'update') { this.upd = await VT.get('/admin/update/check'); }
         } catch (e) { /* Hinweis */ }
       },
-      async saveProfile() { const prefs = { theme: this.profile.theme, email: this.profile.email_notifications }; const r = await VT.patch('/me', { name: this.profile.name, job_title: this.profile.job_title, color: this.profile.color, prefs }); Object.assign(VT.me, r); this.me = VT.me; const mode = this.profile.theme === 'default' ? (VT.boot.brand_theme || 'system') : this.profile.theme; if (this.profile.theme !== 'default') document.documentElement.classList.toggle('dark', mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)); VT.toast(VT.t('saved')); },
+      async saveProfile() { const prefs = { theme: this.profile.theme, email: this.profile.email_notifications, capacity_hours: this.profile.capacity_hours || 40 }; const r = await VT.patch('/me', { name: this.profile.name, job_title: this.profile.job_title, color: this.profile.color, prefs }); Object.assign(VT.me, r); this.me = VT.me; const mode = this.profile.theme === 'default' ? (VT.boot.brand_theme || 'system') : this.profile.theme; if (this.profile.theme !== 'default') document.documentElement.classList.toggle('dark', mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)); VT.toast(VT.t('saved')); },
       async uploadAvatar(file) { if (!file) return; const fd = new FormData(); fd.append('avatar', file); try { const r = await VT.api('POST', '/me/avatar', fd); VT.me.avatar = r.avatar + '?v=' + Date.now(); this.me = { ...VT.me }; VT.toast(VT.t('saved')); } catch (e) { /* Hinweis */ } },
       async invite() { try { await VT.post('/invitations', { email: this.inv.email, workspace_id: this.inv.workspace_id ? +this.inv.workspace_id : undefined }); VT.toast(VT.t('invitation_sent')); this.inv.email = ''; this.invites = await VT.get('/invitations'); } catch (e) { /* Hinweis */ } },
       async revokeInvite(i) { await VT.del('/invitations/' + i.id); this.invites = this.invites.filter((x) => x.id !== i.id); },

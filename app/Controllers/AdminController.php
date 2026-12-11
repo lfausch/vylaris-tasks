@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace VT\Controllers;
 
 use VT\Core\{Auth, Branding, Config, Crypto, DB, HttpError, Mailer, Request, Security};
-use VT\Services\{Access, CronService, MailAiService, Updater};
+use VT\Services\{Access, AssistantService, CronService, MailAiService, Updater};
 
 /** Systemeinstellungen – nur für das Hauptkonto (erster Benutzer bzw. von diesem ernannte Administratoren). */
 final class AdminController
@@ -25,6 +25,7 @@ final class AdminController
                 'has_pass' => (string)Config::setting('smtp_pass', '') !== '', 'from' => Config::setting('smtp_from', ''), 'from_name' => Config::setting('smtp_from_name', ''),
             ],
             'ai' => ['enabled' => Config::setting('ai_enabled', '0') === '1', 'endpoint' => Config::setting('ai_endpoint', ''), 'model' => Config::setting('ai_model', ''), 'has_key' => (string)Config::setting('ai_key', '') !== ''],
+            'assistant' => ['enabled' => Config::setting('assistant_enabled', '1') === '1', 'name' => AssistantService::name(), 'mode' => AssistantService::mode(), 'instructions' => (string)Config::setting('assistant_instructions', ''), 'ready' => AssistantService::enabled()],
             'system' => ['lazy_cron' => Config::setting('lazy_cron', '1') === '1', 'version' => Config::version(), 'php' => PHP_VERSION, 'base_url' => abs_url(''), 'repo' => Updater::repo()],
             'cron' => ['secret_set' => Config::cronSecret() !== '', 'base' => $cron . '/', 'secret' => Config::cronSecret(), 'jobs' => CronService::status()],
         ];
@@ -80,6 +81,20 @@ final class AdminController
             if (!empty($a['key'])) $kv['ai_key'] = Crypto::encrypt((string)$a['key']);
             Config::setMany($kv);
             $audit[] = 'ai';
+        }
+        if (isset($in['assistant']) && is_array($in['assistant'])) {
+            $a = $in['assistant'];
+            $kv = [];
+            if (isset($a['enabled'])) $kv['assistant_enabled'] = $a['enabled'] ? '1' : '0';
+            if (isset($a['name'])) {
+                $n = trim(preg_replace('/[\x00-\x1f<>\[\]|]/u', '', (string)$a['name']) ?? '');
+                $kv['assistant_name'] = mb_substr($n !== '' ? $n : 'Assistent', 0, 40);
+            }
+            if (isset($a['mode']) && in_array($a['mode'], ['direct', 'confirm'], true)) $kv['assistant_mode'] = $a['mode'];
+            if (isset($a['instructions'])) $kv['assistant_instructions'] = mb_substr(trim((string)$a['instructions']), 0, 2000);
+            Config::setMany($kv);
+            AssistantService::syncName();
+            $audit[] = 'assistant';
         }
         if (isset($in['system']['lazy_cron'])) { Config::set('lazy_cron', $in['system']['lazy_cron'] ? '1' : '0'); $audit[] = 'system'; }
         Security::audit('settings.save', implode(',', $audit));
@@ -159,7 +174,7 @@ final class AdminController
     {
         self::admin();
         return array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'email' => $u['email'], 'is_admin' => (bool)$u['is_admin'], 'active' => (bool)$u['active'], 'last_seen' => $u['last_seen'], 'created_at' => $u['created_at']],
-            DB::all('SELECT id,name,email,is_admin,active,last_seen,created_at FROM vt_users ORDER BY name'));
+            DB::all('SELECT id,name,email,is_admin,active,last_seen,created_at FROM vt_users WHERE is_assistant=0 ORDER BY name'));
     }
 
     public static function userUpdate(Request $r, array $p): array
@@ -170,7 +185,7 @@ final class AdminController
         $d = [];
         if ($r->input('active') !== null) $d['active'] = (int)(bool)$r->input('active');
         if ($r->input('is_admin') !== null) $d['is_admin'] = (int)(bool)$r->input('is_admin');
-        if (!DB::val('SELECT 1 FROM vt_users WHERE id=?', [$id])) throw new HttpError(404, t('err.not_found'), 'not_found');
+        if (!DB::val('SELECT 1 FROM vt_users WHERE id=? AND is_assistant=0', [$id])) throw new HttpError(404, t('err.not_found'), 'not_found');
         DB::update('vt_users', $d, 'id=?', [$id]);
         if (isset($d['active']) && !$d['active']) DB::exec('UPDATE vt_api_keys SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL', [now(), $id]);
         Security::audit('user.update', (string)$id, $d);

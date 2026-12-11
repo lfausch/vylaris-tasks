@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use VT\Controllers\{AdminController, ChatController, CronController, MailAiController, NotificationController, PageController, ProjectController, TaskController, UserController, WorkspaceController, AuthController};
+use VT\Controllers\{AdminController, AssistantController, ChatController, CronController, MailAiController, NotificationController, PageController, ProjectController, TaskController, UserController, WorkspaceController, AuthController};
 use VT\Core\Router;
 
 return function (Router $r): void {
@@ -18,9 +18,11 @@ return function (Router $r): void {
     $r->get('/w/{id}', [PageController::class, 'workspace']);
     $r->get('/w/{id}/tasks', [PageController::class, 'workspaceTasks']);
     $r->get('/w/{id}/chat', [PageController::class, 'workspaceChat']);
+    $r->get('/w/{id}/team', [PageController::class, 'workspaceTeam']);
     $r->get('/w/{id}/settings', [PageController::class, 'workspaceSettings']);
     $r->get('/w/{id}/p/{pid}', [PageController::class, 'project']);
     $r->get('/chat', [PageController::class, 'globalChat']);
+    $r->get('/assistant', [PageController::class, 'assistant']);
     $r->get('/notifications', [PageController::class, 'notifications']);
     $r->get('/inbox', [PageController::class, 'inbox']);
     $r->get('/settings', [PageController::class, 'settings']);
@@ -53,6 +55,8 @@ return function (Router $r): void {
     $r->delete("$a/workspaces/{id}", [WorkspaceController::class, 'delete']);
     $r->get("$a/workspaces/{id}/meta", [WorkspaceController::class, 'meta']);
     $r->get("$a/workspaces/{id}/members", [WorkspaceController::class, 'membersIndex']);
+    $r->get("$a/workspaces/{id}/workload", [WorkspaceController::class, 'workload']);
+    $r->get("$a/workspaces/{id}/distribution/suggest", [WorkspaceController::class, 'distributionSuggest']);
     $r->post("$a/workspaces/{id}/members", [WorkspaceController::class, 'addMember']);
     $r->delete("$a/workspaces/{id}/members/{uid}", [WorkspaceController::class, 'removeMember']);
     $r->post("$a/workspaces/{id}/statuses", [WorkspaceController::class, 'statusCreate']);
@@ -130,6 +134,12 @@ return function (Router $r): void {
     $r->post("$a/notifications/{id}/read", [NotificationController::class, 'readOne']);
 
     // Chat
+    $r->get("$a/assistant/channel", [AssistantController::class, 'channel']);
+    $r->post("$a/assistant/jobs/{id}/run", [AssistantController::class, 'run']);
+    $r->get("$a/assistant/actions", [AssistantController::class, 'actions']);
+    $r->post("$a/assistant/actions/{id}/confirm", [AssistantController::class, 'confirm']);
+    $r->post("$a/assistant/actions/{id}/reject", [AssistantController::class, 'reject']);
+    $r->post("$a/assistant/actions/{id}/undo", [AssistantController::class, 'undo']);
     $r->get("$a/chat/channels", [ChatController::class, 'channels']);
     $r->get("$a/chat/channels/{id}/messages", [ChatController::class, 'messages']);
     $r->get("$a/chat/channels/{id}/poll", [ChatController::class, 'poll']);

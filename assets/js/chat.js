@@ -9,7 +9,7 @@
       RE, o: opts || {}, channels: [], ch: null, users: {}, messages: [], hasMore: false, reads: {}, online: [], typing: [], loadingMsgs: true,
       draft: '', files: [], sending: false, editing: null, searchQ: '', searchRes: [], listOpen: false, newBelow: false,
       thread: null, threadMsgs: [], replyDraft: '', profile: null, mention: { show: false, items: [], sel: 0, start: 0 }, picked: {},
-      lastId: 0, since: '', _abort: null, _alive: true, _typingAt: 0, _gen: 0,
+      aiBusy: 0, prompts: [], lastId: 0, since: '', _abort: null, _alive: true, _typingAt: 0, _gen: 0,
 
       async init() {
         try {
@@ -24,9 +24,25 @@
       },
       destroy() { this._alive = false; if (this._abort) this._abort.abort(); },
       get channelGroups() {
-        const g = [{ key: 'global', label: VT.t('company'), items: this.channels.filter((c) => c.type === 'global') }, { key: 'ws', label: VT.t('workspaces'), items: this.channels.filter((c) => c.type === 'workspace') }, { key: 'pr', label: VT.t('projects'), items: this.channels.filter((c) => c.type === 'project').map((c) => ({ ...c, name: (c.workspace_name ? c.workspace_name + ' / ' : '') + c.name })) }];
+        const g = [{ key: 'ai', label: VT.t('ai_assistant'), items: this.channels.filter((c) => c.type === 'assistant') }, { key: 'global', label: VT.t('company'), items: this.channels.filter((c) => c.type === 'global') }, { key: 'ws', label: VT.t('workspaces'), items: this.channels.filter((c) => c.type === 'workspace') }, { key: 'pr', label: VT.t('projects'), items: this.channels.filter((c) => c.type === 'project').map((c) => ({ ...c, name: (c.workspace_name ? c.workspace_name + ' / ' : '') + c.name })) }];
         return g.filter((x) => x.items.length);
       },
+      icon(c) { c = c || {}; return c.type === 'assistant' ? 'bx-bot' : c.type === 'global' ? 'bx-globe' : c.type === 'workspace' ? 'bx-buildings' : 'bx-folder'; },
+      avatarU(u) { return u && u.is_assistant ? '<i class="bx bx-bot text-lg"></i>' : VT.avatar(u); },
+      avatarOf(id) { return this.avatarU(this.user(id)); },
+      get isAi() { return !!(this.ch && this.ch.type === 'assistant'); },
+      aiIcon(a) { return { done: 'bx-check-circle text-emerald-600', pending: 'bx-time-five text-amber-600', rejected: 'bx-x-circle text-mute', failed: 'bx-error text-red-600', undone: 'bx-undo text-mute' }[a.status] || 'bx-check-circle'; },
+      aiStatus(a) { return a.status === 'pending' ? VT.t('ai_why_' + (a.why || 'delete')) : VT.t('ai_s_' + a.status); },
+      async aiAct(a, kind) {
+        try { const r = await VT.post('/assistant/actions/' + a.id + '/' + kind, {}); Object.assign(a, r); } catch (e) { /* Hinweis erfolgt */ }
+      },
+      async runJob(id) {
+        this.aiBusy++;
+        try { await VT.post('/assistant/jobs/' + id + '/run', {}, { silent: true }); } catch (e) { /* Antwort kommt sonst über den Cron-Rückfall */ }
+        finally { this.aiBusy--; if (this._abort) this._abort.abort(); }
+      },
+      async loadPrompts() { if (this.prompts.length) return; try { this.prompts = (await VT.get('/assistant/channel', { silent: true })).prompts || []; } catch (e) { /* ohne Schnellaktionen */ } },
+      askPrompt(p) { this.draft = p; this.send(); },
       user(id) { return this.users[id] || { id, name: id ? VT.t('former_user') : 'System', color: '#94a3b8' }; },
       uname(id) { return this.user(id).name; },
       ucolor(id) { return this.user(id).color; },
@@ -34,13 +50,13 @@
       async openChannel(c, first) {
         this._gen++; if (this._abort) this._abort.abort();
         this.ch = c; this.messages = []; this.thread = null; this.loadingMsgs = true; this.searchQ = ''; this.searchRes = []; this.listOpen = false; this.draft = ''; this.files = []; this.lastId = 0;
-        if (this.o.standalone && !first) history.replaceState({}, '', VT.url(c.type === 'workspace' ? 'w/' + c.workspace_id + '/chat' : 'chat'));
+        if (this.o.standalone && !first) history.replaceState({}, '', VT.url(c.type === 'workspace' ? 'w/' + c.workspace_id + '/chat' : c.type === 'assistant' ? 'assistant' : 'chat'));
         try {
           const r = await VT.get('/chat/channels/' + c.id + '/messages?limit=40'); this.messages = r.messages; this.hasMore = r.has_more; this.reads = r.reads; this.online = r.online_ids; this.typing = r.typing; this.since = r.now;
           this.lastId = this.messages.reduce((a, m) => Math.max(a, m.id), 0);
         } catch (e) { /* Hinweis erfolgt */ } finally { this.loadingMsgs = false; }
         this.$nextTick(() => { this.toBottom(); if (this.$refs.input) this.$refs.input.focus({ preventScroll: true }); });
-        this.markRead(); this.loop(this._gen);
+        this.markRead(); this.loop(this._gen); if (c.type === 'assistant') this.loadPrompts();
       },
       async loop(gen) {
         while (this._alive && gen === this._gen && this.ch) {
@@ -94,7 +110,7 @@
         const names = Object.keys(this.reads).filter((u) => +u !== VT.me.id && this.reads[u] >= m.id).map((u) => this.uname(+u)); if (!names.length) return '';
         return names.length > 3 ? 'Gelesen von ' + names.slice(0, 3).join(', ') + ' und ' + (names.length - 3) + ' weiteren' : 'Gelesen von ' + names.join(', ');
       },
-      get typingText() { const n = this.typing.map((t) => t.name); if (!n.length) return ''; return n.length === 1 ? n[0] + ' schreibt …' : n.slice(0, 2).join(' und ') + (n.length > 2 ? ' und weitere' : '') + ' schreiben …'; },
+      get typingText() { const n = this.typing.map((t) => t.name); if (!n.length && this.aiBusy) { const b = Object.values(this.users).find((u) => u.is_assistant); return (b ? b.name : VT.t('ai_assistant')) + ' ' + VT.t('ai_working'); } if (!n.length) return ''; return n.length === 1 ? n[0] + ' schreibt …' : n.slice(0, 2).join(' und ') + (n.length > 2 ? ' und weitere' : '') + ' schreiben …'; },
 
       // ---------- Eingabe
       onInput(e) {
@@ -102,7 +118,7 @@
         if (Date.now() - this._typingAt > 3000 && this.draft.trim()) { this._typingAt = Date.now(); VT.post('/chat/channels/' + this.ch.id + '/typing', {}, { silent: true }).catch(() => {}); }
         const pos = el.selectionStart; const before = this.draft.slice(0, pos); const m = before.match(/(?:^|\s)@([^\s@]{0,30})$/);
         if (!m) { this.mention.show = false; return; }
-        const q = m[1].toLowerCase(); const items = Object.values(this.users).filter((u) => u.name.toLowerCase().includes(q) && u.id !== VT.me.id).slice(0, 6);
+        const q = m[1].toLowerCase(); const items = Object.values(this.users).filter((u) => u.name.toLowerCase().includes(q) && u.id !== VT.me.id && !(this.isAi && u.is_assistant)).slice(0, 6);
         this.mention = { show: items.length > 0, items, sel: 0, start: pos - m[1].length - 1 };
       },
       onKeydown(e) {
@@ -130,6 +146,7 @@
           else m = await VT.post('/chat/channels/' + this.ch.id + '/messages', { body });
           this.draft = ''; this.files = []; this.picked = {}; if (this.$refs.input) this.$refs.input.style.height = 'auto';
           if (!this.messages.some((x) => x.id === m.id)) this.messages.push(m); this.lastId = Math.max(this.lastId, m.id); this.$nextTick(() => this.toBottom());
+          if (m.ai_job) this.runJob(m.ai_job);
         } catch (e) { /* Hinweis erfolgt */ } finally { this.sending = false; }
       },
       async saveEdit() { const e = this.editing; if (!e || !e.body.trim()) return; try { const m = await VT.patch('/chat/messages/' + e.id, { body: e.body }); this.upsert(this.messages, m); if (this.thread) this.upsert(this.threadMsgs, m); this.editing = null; } catch (er) { /* Hinweis */ } },
@@ -159,9 +176,9 @@
       closeThread() { this.thread = null; this.threadMsgs = []; },
       async sendReply() {
         const b = this.replyDraft.trim(); if (!b || !this.thread) return;
-        try { const m = await VT.post('/chat/channels/' + this.ch.id + '/messages', { body: b, parent_id: this.thread.id }); this.replyDraft = ''; this.upsert(this.threadMsgs, m); this.lastId = Math.max(this.lastId, m.id); const p = this.messages.find((x) => x.id === this.thread.id); if (p) p.reply_count++; this.$nextTick(() => { const s = this.$refs.threadScroll; if (s) s.scrollTop = s.scrollHeight; }); } catch (e) { /* Hinweis */ }
+        try { const m = await VT.post('/chat/channels/' + this.ch.id + '/messages', { body: b, parent_id: this.thread.id }); this.replyDraft = ''; if (m.ai_job) this.runJob(m.ai_job); this.upsert(this.threadMsgs, m); this.lastId = Math.max(this.lastId, m.id); const p = this.messages.find((x) => x.id === this.thread.id); if (p) p.reply_count++; this.$nextTick(() => { const s = this.$refs.threadScroll; if (s) s.scrollTop = s.scrollHeight; }); } catch (e) { /* Hinweis */ }
       },
-      async showProfile(id) { if (!id) return; try { this.profile = await VT.get('/chat/profile/' + id); } catch (e) { /* Hinweis */ } },
+      async showProfile(id) { if (!id || this.user(id).is_assistant) return; try { this.profile = await VT.get('/chat/profile/' + id); } catch (e) { /* Hinweis */ } },
     }));
   });
 

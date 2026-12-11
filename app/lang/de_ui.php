@@ -7,6 +7,8 @@ return [
     'nav.my_tasks' => 'Meine Aufgaben',
     'nav.tasks' => 'Aufgaben',
     'nav.chat' => 'Chat',
+    'nav.team' => 'Team',
+    'nav.assistant' => 'Assistent',
     'nav.notifications' => 'Benachrichtigungen',
     'nav.inbox' => 'KI-Postfach',
     'nav.settings' => 'Einstellungen',

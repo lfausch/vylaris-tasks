@@ -14,6 +14,7 @@ final class CronService
         'reminders' => ['Fristen-Erinnerungen vorbereiten', 600, 120],
         'mail' => ['Ausstehende E-Mail-Benachrichtigungen versenden', 30, 120],
         'imap' => ['E-Mail-Postfächer prüfen und KI-Analyse durchführen', 240, 600],
+        'assistant' => ['KI-Assistent: liegengebliebene Aufträge abarbeiten', 60, 300],
         'cleanup' => ['Bereinigungsarbeiten (Tokens, Logs, Rate-Limits, temporäre Dateien)', 3600, 300],
     ];
 
@@ -39,6 +40,7 @@ final class CronService
                 'reminders' => ['reminders' => Notifier::dueReminders()],
                 'mail' => ['sent' => Notifier::sendPendingEmails()],
                 'imap' => MailAiService::runAll(),
+                'assistant' => AssistantService::runPending(),
                 'cleanup' => self::cleanup(),
             };
             $status = 'ok';

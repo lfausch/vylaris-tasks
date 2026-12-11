@@ -15,6 +15,12 @@ final class MailAiService
         return Config::setting('ai_enabled', '0') === '1' && (string)Config::setting('ai_endpoint', '') !== '' && (string)Config::setting('ai_model', '') !== '';
     }
 
+    /** Endpunkt und Modell sind hinterlegt (unabhängig davon, ob die Postfach-Analyse eingeschaltet ist). */
+    public static function endpointReady(): bool
+    {
+        return (string)Config::setting('ai_endpoint', '') !== '' && (string)Config::setting('ai_model', '') !== '';
+    }
+
     public static function runAll(): array
     {
         $stats = ['accounts' => 0, 'new_mails' => 0, 'drafts' => 0, 'errors' => 0];
@@ -141,17 +147,30 @@ final class MailAiService
     /** OpenAI-kompatibler Chat-Completions-Aufruf (Endpunkt, Schlüssel und Modell frei konfigurierbar). */
     public static function chat(string $system, string $user): string
     {
+        $m = self::complete([['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]], null, 0.1, 60);
+        if (!is_string($m['content'] ?? null)) throw new \RuntimeException('Unerwartetes Antwortformat des KI-Anbieters');
+        return $m['content'];
+    }
+
+    /**
+     * Allgemeiner Aufruf mit optionalen Werkzeugen (Function Calling).
+     * @return array{content:?string,tool_calls:array,raw:array} die Antwortnachricht des Modells
+     */
+    public static function complete(array $messages, ?array $tools = null, float $temperature = 0.2, int $timeout = 90): array
+    {
         $endpoint = (string)Config::setting('ai_endpoint', '');
         if (!preg_match('#^https://#i', $endpoint) && !preg_match('#^http://(localhost|127\.0\.0\.1)(:\d+)?/#i', $endpoint)) throw new \RuntimeException('KI-Endpunkt muss mit https:// beginnen');
         $keyEnc = (string)Config::setting('ai_key', '');
         $key = $keyEnc !== '' ? (Crypto::decrypt($keyEnc) ?? '') : '';
-        $payload = json_encode(['model' => Config::setting('ai_model'), 'temperature' => 0.1, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]]], JSON_UNESCAPED_UNICODE);
+        $body = ['model' => Config::setting('ai_model'), 'temperature' => $temperature, 'messages' => $messages];
+        if ($tools) { $body['tools'] = $tools; $body['tool_choice'] = 'auto'; }
+        $payload = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $endpoint = self::normalizeEndpoint($endpoint);
         $ch = curl_init($endpoint);
         curl_setopt_array($ch, [
-            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_HTTPHEADER => array_filter(['Content-Type: application/json', $key !== '' ? 'Authorization: Bearer ' . $key : null]),
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXFILESIZE => 2097152,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXFILESIZE => 4194304,
         ]);
         $res = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -165,9 +184,15 @@ final class MailAiService
             throw new \RuntimeException("KI-Anbieter antwortete mit HTTP $code" . $hint . ($msg !== '' ? ': ' . mb_substr(strip_tags($msg), 0, 200) : ''));
         }
         $j = json_decode((string)$res, true);
-        $content = $j['choices'][0]['message']['content'] ?? ($j['content'][0]['text'] ?? null);
-        if (!is_string($content)) throw new \RuntimeException('Unerwartetes Antwortformat des KI-Anbieters');
-        return $content;
+        $m = $j['choices'][0]['message'] ?? null;
+        if (is_array($m)) {
+            $content = $m['content'] ?? null;
+            if (is_array($content)) $content = implode('', array_map(fn($x) => is_array($x) ? (string)($x['text'] ?? '') : (string)$x, $content));
+            return ['content' => is_string($content) ? $content : null, 'tool_calls' => is_array($m['tool_calls'] ?? null) ? $m['tool_calls'] : [], 'raw' => $m];
+        }
+        $text = $j['content'][0]['text'] ?? null;
+        if (is_string($text)) return ['content' => $text, 'tool_calls' => [], 'raw' => ['role' => 'assistant', 'content' => $text]];
+        throw new \RuntimeException('Unerwartetes Antwortformat des KI-Anbieters');
     }
 
     private static function extractJson(string $s): array

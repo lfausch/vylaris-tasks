@@ -39,6 +39,12 @@ final class PageController
         self::render('wstasks', ['title' => $w['name'] . ' · ' . t('nav.tasks'), 'nav' => 'ws' . $w['id'], 'wid' => (int)$w['id'], 'boot' => ['wid' => (int)$w['id']]]);
     }
 
+    public static function workspaceTeam(Request $r, array $p): void
+    {
+        $w = Access::workspace(Auth::id(), (int)$p['id']);
+        self::render('team', ['title' => $w['name'] . ' · ' . t('nav.team'), 'nav' => 'ws' . $w['id'], 'wid' => (int)$w['id'], 'boot' => ['wid' => (int)$w['id']]]);
+    }
+
     public static function workspaceSettings(Request $r, array $p): void
     {
         $w = Access::workspace(Auth::id(), (int)$p['id']);
@@ -56,6 +62,13 @@ final class PageController
     public static function globalChat(Request $r): void
     {
         self::render('chat', ['title' => t('chat.global'), 'nav' => 'chat', 'boot' => ['channel' => ChatController::globalChannelId()]]);
+    }
+
+    public static function assistant(Request $r): void
+    {
+        if (!\VT\Services\AssistantService::enabled()) throw new HttpError(404, t('err.not_found'), 'not_found');
+        $c = \VT\Services\AssistantService::channelFor(Auth::id());
+        self::render('chat', ['title' => \VT\Services\AssistantService::name(), 'nav' => 'assistant', 'boot' => ['channel' => (int)$c['id']]]);
     }
 
     public static function project(Request $r, array $p): void

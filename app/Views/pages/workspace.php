@@ -6,13 +6,14 @@
       <div class="min-w-0 flex-1"><h1 class="truncate text-2xl" x-text="ws.name"></h1><p class="truncate text-mute" x-text="ws.description||''"></p></div>
       <div class="flex flex-wrap gap-2">
         <a :href="VT.url('w/'+ws.id+'/tasks')" class="btn btn-secondary"><i class="bx bx-list-check"></i><?= e(t('nav.tasks')) ?></a>
+        <a :href="VT.url('w/'+ws.id+'/team')" class="btn btn-secondary"><i class="bx bx-group"></i><?= e(t('nav.team')) ?></a>
         <a :href="VT.url('w/'+ws.id+'/chat')" class="btn btn-secondary"><i class="bx bx-message-square-dots"></i><?= e(t('nav.chat')) ?></a>
         <a :href="VT.url('w/'+ws.id+'/settings')" class="btn btn-secondary"><i class="bx bx-cog"></i><?= e(t('nav.settings')) ?></a>
         <button type="button" class="btn btn-primary" @click="openNew()"><i class="bx bx-plus"></i><?= e(t('js.new_project')) ?></button>
       </div>
     </div>
     <div class="mb-4 flex flex-wrap items-center gap-2">
-      <div class="seg"><button type="button" :class="{active:filter==='active'}" @click="filter='active'"><?= e(t('js.proj_active')) ?></button><button type="button" :class="{active:filter==='planned'}" @click="filter='planned'"><?= e(t('js.proj_planned')) ?></button><button type="button" :class="{active:filter==='done'}" @click="filter='done'"><?= e(t('js.proj_done')) ?></button><button type="button" :class="{active:filter==='archived'}" @click="filter='archived'"><?= e(t('js.proj_archived')) ?></button></div>
+      <div class="seg"><button type="button" :class="{active:filter==='active'}" @click="filter='active'"><?= e(t('js.proj_active')) ?></button><button type="button" :class="{active:filter==='planned'}" @click="filter='planned'"><?= e(t('js.proj_planned')) ?></button><button type="button" :class="{active:filter==='completed'}" @click="filter='completed'"><?= e(t('js.proj_done')) ?></button><button type="button" :class="{active:filter==='archived'}" @click="filter='archived'"><?= e(t('js.proj_archived')) ?></button></div>
       <div class="ml-auto flex -space-x-2"><template x-for="m in meta.members.slice(0,8)" :key="m.id"><span class="avatar h-7 w-7 border-2 border-app text-[10px]" :style="'background:'+m.color" :title="m.name" x-html="VT.avatar(m)"></span></template></div>
     </div>
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

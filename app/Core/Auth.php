@@ -56,6 +56,21 @@ final class Auth
         return self::$user ? (int)self::$user['id'] : null;
     }
 
+    /** Führt $fn vorübergehend im Namen eines anderen (aktiven) Benutzers aus; Rechte und Zugriffsprüfungen bleiben unverändert. */
+    public static function actAs(array $user, callable $fn): mixed
+    {
+        $prev = self::$user;
+        $prevKey = self::$apiKeyId;
+        self::$user = $user;
+        self::$apiKeyId = null;
+        try {
+            return $fn();
+        } finally {
+            self::$user = $prev;
+            self::$apiKeyId = $prevKey;
+        }
+    }
+
     public static function apiKeyId(): ?int
     {
         return self::$apiKeyId;

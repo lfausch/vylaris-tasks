@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace VT\Controllers;
 
 use VT\Core\{Auth, DB, Html, HttpError, Request, Security};
-use VT\Services\{Access, Activity, Notifier, TaskService};
+use VT\Services\{Access, Activity, AssistantService, Notifier, TaskService};
 
 final class ChatController
 {
@@ -22,7 +22,12 @@ final class ChatController
         $uid = Auth::id();
         $g = self::globalChannelId();
         $ws = Access::workspaceIds($uid);
-        $out = [['id' => $g, 'type' => 'global', 'name' => t('chat.global'), 'workspace_id' => null, 'project_id' => null, 'icon' => 'bx-globe']];
+        $out = [];
+        if (AssistantService::enabled()) {
+            $ac = AssistantService::channelFor($uid);
+            $out[] = ['id' => (int)$ac['id'], 'type' => 'assistant', 'name' => AssistantService::name(), 'workspace_id' => null, 'project_id' => null, 'icon' => 'bx-bot'];
+        }
+        $out[] = ['id' => $g, 'type' => 'global', 'name' => t('chat.global'), 'workspace_id' => null, 'project_id' => null, 'icon' => 'bx-globe'];
         if ($ws) {
             $in = DB::in($ws);
             foreach (DB::all("SELECT c.id,c.workspace_id,w.name,w.icon FROM vt_channels c JOIN vt_workspaces w ON w.id=c.workspace_id WHERE c.type='workspace' AND c.workspace_id IN ($in) AND w.archived=0 ORDER BY w.name", $ws) as $c) {
@@ -118,6 +123,7 @@ final class ChatController
             if (preg_match_all('/#\[(\d+)\|/', $r['body'], $m)) foreach ($m[1] as $t) $taskIds[(int)$t] = true;
             if ($r['task_id']) $taskIds[(int)$r['task_id']] = true;
         }
+        $aiActions = AssistantService::actionsForMessages($ids, $uid);
         $refs = [];
         if ($taskIds) {
             $ws = Access::workspaceIds($uid);
@@ -125,7 +131,7 @@ final class ChatController
                 $refs[(int)$t['id']] = ['id' => (int)$t['id'], 'title' => $t['title'], 'workspace_id' => (int)$t['workspace_id'], 'project_id' => (int)$t['project_id'], 'done' => (bool)$t['completed_at']];
             }
         }
-        return array_map(function ($r) use ($reactions, $atts, $replies, $refs) {
+        return array_map(function ($r) use ($reactions, $atts, $replies, $refs, $aiActions) {
             $id = (int)$r['id'];
             $deleted = (bool)$r['deleted_at'];
             return [
@@ -136,6 +142,7 @@ final class ChatController
                 'reply_count' => $replies[$id][0] ?? 0, 'last_reply_at' => $replies[$id][1] ?? null,
                 'reactions' => $deleted ? [] : array_map(fn($k, $u) => ['key' => $k, 'users' => $u], array_keys($reactions[$id] ?? []), array_values($reactions[$id] ?? [])),
                 'attachments' => $deleted ? [] : ($atts[$id] ?? []),
+                'ai_actions' => $aiActions[$id] ?? [],
                 'task' => !$deleted && $r['task_id'] ? ($refs[(int)$r['task_id']] ?? null) : null,
                 'task_refs' => $deleted ? new \stdClass() : (object)array_filter($refs, fn($k) => str_contains($r['body'], "#[$k|"), ARRAY_FILTER_USE_KEY),
             ];
@@ -155,6 +162,7 @@ final class ChatController
     private static function online(array $ch): array
     {
         $since = date('Y-m-d H:i:s', time() - 120);
+        if ($ch['type'] === 'assistant') return [AssistantService::userId()];
         if ($ch['type'] === 'global') return array_map('intval', DB::col('SELECT id FROM vt_users WHERE active=1 AND last_seen > ?', [$since]));
         return array_map('intval', DB::col('SELECT u.id FROM vt_users u JOIN vt_workspace_members m ON m.user_id=u.id WHERE m.workspace_id=? AND u.active=1 AND u.last_seen > ?', [$ch['workspace_id'], $since]));
     }
@@ -184,6 +192,7 @@ final class ChatController
         $files = !empty($r->files['files']) ? TaskController::normalizeFiles($r->files['files']) : [];
         $files = array_filter($files, fn($f) => ($f['error'] ?? 0) !== UPLOAD_ERR_NO_FILE);
         if ($body === '' && !$files) throw new HttpError(422, t('err.message_empty'), 'validation');
+        if ($ch['type'] === 'assistant' && $files) throw new HttpError(422, t('ai.no_files'), 'validation');
         if (mb_strlen($body) > self::MAX_LEN) throw new HttpError(422, t('err.message_long', ['max' => self::MAX_LEN]), 'validation');
         $parent = null;
         if ($r->int('parent_id')) {
@@ -201,20 +210,26 @@ final class ChatController
         });
         self::markReadTo((int)$ch['id'], $uid, $id);
         self::notifyMessage($ch, $parent, $body, $uid, $id);
-        return self::shape([self::message($id)], $uid)[0];
+        $job = AssistantService::onMessage($ch, $id, $uid, $body);
+        $out = self::shape([self::message($id)], $uid)[0];
+        if ($job) $out['ai_job'] = $job;
+        return $out;
     }
 
-    private static function link(array $ch): string
+    public static function link(array $ch): string
     {
         return match ($ch['type']) {
             'global' => '/chat',
             'workspace' => '/w/' . $ch['workspace_id'] . '/chat',
+            'assistant' => '/assistant',
             default => '/w/' . $ch['workspace_id'] . '/p/' . $ch['project_id'] . '?tab=chat',
         };
     }
 
     private static function notifyMessage(array $ch, ?array $parent, string $body, int $uid, int $mid): void
     {
+        if ($ch['type'] === 'assistant') return;
+        $aid = AssistantService::userId();
         $me = Auth::user()['name'];
         $where = match ($ch['type']) {
             'global' => t('chat.global'),
@@ -225,12 +240,12 @@ final class ChatController
         if (preg_match_all('/@\[(\d+)\|/', $body, $m)) {
             foreach (array_unique(array_map('intval', $m[1])) as $mu) {
                 $ok = $ch['type'] === 'global' ? (bool)DB::val('SELECT 1 FROM vt_users WHERE id=? AND active=1', [$mu]) : Access::isMember((int)$ch['workspace_id'], $mu);
-                if ($ok) $mentioned[] = $mu;
+                if ($ok && $mu !== $aid) $mentioned[] = $mu;
             }
         }
         $plain = self::plain($body);
         foreach ($mentioned as $mu) Notifier::notify($mu, 'mention', t('notif.chat_mention', ['who' => $me, 'where' => $where]), $plain, self::link($ch), $uid, "chatm:$mid:$mu");
-        if ($parent && $parent['user_id'] && !in_array((int)$parent['user_id'], $mentioned, true)) {
+        if ($parent && $parent['user_id'] && (int)$parent['user_id'] !== $aid && !in_array((int)$parent['user_id'], $mentioned, true)) {
             Notifier::notify((int)$parent['user_id'], 'chat_reply', t('notif.chat_reply', ['who' => $me, 'where' => $where]), $plain, self::link($ch), $uid, "chatr:$mid");
         }
     }
@@ -324,7 +339,7 @@ final class ChatController
         $pid = $r->int('project_id') ?? ($ch['type'] === 'project' ? (int)$ch['project_id'] : null);
         if (!$pid) throw new HttpError(422, t('err.project_required'), 'validation');
         $proj = Access::project($uid, $pid);
-        if ($ch['type'] !== 'global' && (int)$proj['workspace_id'] !== (int)$ch['workspace_id']) throw new HttpError(422, t('err.invalid'), 'validation');
+        if (!in_array($ch['type'], ['global', 'assistant'], true) && (int)$proj['workspace_id'] !== (int)$ch['workspace_id']) throw new HttpError(422, t('err.invalid'), 'validation');
         $plain = trim(self::plain($m['body']));
         $title = trim($r->str('title')) ?: mb_substr(strtok($plain, "\n") ?: t('chat.task_from_message'), 0, 120);
         $author = DB::val('SELECT name FROM vt_users WHERE id=?', [$m['user_id']]);

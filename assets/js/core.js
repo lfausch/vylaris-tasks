@@ -88,6 +88,7 @@
       if (sec < 604800) return 'vor ' + Math.round(sec / 86400) + ' Tg.';
       return d.toLocaleDateString('de-CH', { day: 'numeric', month: 'short', year: 'numeric' });
     },
+    fmtHours(m) { return (Math.round((+m || 0) / 6) / 10).toString().replace('.', ','); },
     fmtMinutes(m) { m = Math.round(+m || 0); if (m < 60) return m + ' Min.'; const h = Math.floor(m / 60), r = m % 60; return h + ' Std.' + (r ? ' ' + r + ' Min.' : ''); },
     fmtSize(b) { b = +b || 0; if (b < 1024) return b + ' B'; if (b < 1048576) return (b / 1024).toFixed(0) + ' KB'; return (b / 1048576).toFixed(1) + ' MB'; },
     dueClass(t, done) {
