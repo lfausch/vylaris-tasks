@@ -35,5 +35,18 @@ with sync_playwright() as p:
     # Update-Dialog in den Einstellungen (falls erreichbar): Seite lädt ohne Fehler
     pg.goto(BASE + '/settings'); pg.wait_for_timeout(600)
     ok(pg.locator('body').inner_text() != '', 'Einstellungen laden')
+    # Alle weiteren Popups: oberstes Element im Dialog muss ein Dialog-Element sein
+    TOP = """() => { const d=[...document.querySelectorAll('[role=dialog]')].filter(x=>x.offsetWidth>0).pop(); if(!d) return 'kein Dialog'; const pts=[[.5,.5],[.5,.15],[.9,.9]]; for (const [fx,fy] of pts){ const r=d.getBoundingClientRect(); const e=document.elementFromPoint(r.x+r.width*fx,r.y+r.height*fy); if(!d.contains(e)) return 'verdeckt bei '+fx+','+fy; } return 'ok'; }"""
+    def check(name):
+        pg.wait_for_timeout(450); r = pg.evaluate(TOP); ok(r == 'ok', f'{name}: nicht verdeckt ({r})')
+    pg.goto(BASE + '/'); pg.wait_for_selector('text=Dashboard'); pg.wait_for_timeout(500)
+    pg.evaluate("() => document.dispatchEvent(new KeyboardEvent('keydown',{key:'?',bubbles:true}))"); check('Tastenkürzel'); pg.keyboard.press('Escape')
+    wid = pg.evaluate('() => VT.boot.workspaces[0].id')
+    pg.goto(f'{BASE}/w/{wid}'); pg.wait_for_timeout(600)
+    pg.locator('button:has-text("Neues Projekt")').first.click(); check('Neues Projekt'); pg.keyboard.press('Escape')
+    pid = pg.evaluate(f"() => VT.get('/workspaces/{wid}/projects').then(l=>l[0].id)")
+    pg.goto(f'{BASE}/w/{wid}/p/{pid}'); pg.wait_for_selector('.task-row'); pg.locator('.task-row .task-title, .task-row').first.click(); check('Aufgaben-Drawer'); pg.keyboard.press('Escape')
+    pg.goto(BASE + '/inbox'); pg.wait_for_timeout(600)
+    pg.evaluate("() => { const el=[...document.querySelectorAll('button')].find(b=>b.getAttribute('@click')==='edit(null)'); const d=Alpine.$data(el); d.tab='accounts'; d.edit(null); }"); check('Postfach-Formular'); pg.keyboard.press('Escape')
     b.close()
 print(f'\nALLE {n} CHECKS BESTANDEN')
