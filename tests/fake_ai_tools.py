@@ -33,6 +33,15 @@ def plan(user, sysmsg):
         return [[('workload', {'workspace_id': one(user, 'ws')}), ('suggest_distribution', {'workspace_id': one(user, 'ws'), 'rebalance': True})]], 'Vorschläge erstellt.'
     if 'CHAT' in user:
         return [[('post_chat_message', {'channel_id': ch, 'text': 'Hinweis aus dem Assistenten'})]], 'Nachricht gesendet.'
+    if 'MERKEN' in user:
+        return [[('remember', {'text': 'Max übernimmt alle Kundenanfragen'})]], 'Gemerkt.'
+    if 'VERGESSEN' in user:
+        return [[('forget', {'memory_id': one(user, 'mem')})]], 'Vergessen.'
+    if 'ERINNERN' in user:
+        d = re.findall(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}', user)
+        return [[('create_reminder', {'remind_at': d[0], 'text': 'Angebot prüfen', 'instruction': 'Fasse offene Aufgaben zusammen', 'repeat': 'daily'})]], 'Erinnerung angelegt.'
+    if 'PERSON' in user:
+        return [[('find_users', {'q': 'bob'}), ('person_overview', {'user_id': u})]], 'Überblick erstellt.'
     if 'ABSNEU' in user:
         d = re.findall(r'\d{4}-\d{2}-\d{2}', user)
         return [[('create_absence', {'type': 'vacation', 'start_date': d[0], 'end_date': d[1], 'note': 'Skiferien', 'substitute_id': u})]], 'Eingetragen.'

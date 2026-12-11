@@ -120,6 +120,12 @@ GET /assistant/actions | Protokoll der Assistenten-Aktionen der Person | limit
 POST /assistant/actions/{id}/confirm | Vom Assistenten vorgeschlagene Aktion (Löschen, Sammeländerung) bestätigen und ausführen
 POST /assistant/actions/{id}/reject | Vorgeschlagene Aktion verwerfen
 POST /assistant/actions/{id}/undo | Bereits ausgeführte Assistenten-Aktion rückgängig machen
+GET /assistant/memories | Gedächtnis des Assistenten (dauerhafte Notizen der Person)
+POST /assistant/memories | Notiz im Gedächtnis ablegen (höchstens 100) | body
+DELETE /assistant/memories/{id} | Notiz vergessen
+GET /assistant/reminders | Erinnerungen des Assistenten (offene; all=1 auch erledigte)
+POST /assistant/reminders | Erinnerung anlegen; mit instruction führt der Assistent zum Zeitpunkt einen Auftrag aus | remind_at, text, instruction, repeat (none, daily, weekdays, weekly, monthly), task_id
+DELETE /assistant/reminders/{id} | Erinnerung löschen
 GET /chat/channels | Kanäle (global, Workspace, Projekt) mit ungelesenen Nachrichten
 GET /chat/channels/{id}/messages | Nachrichten | before, limit
 GET /chat/channels/{id}/poll | Long-Polling auf neue Nachrichten, Änderungen und Tippanzeige | after, since, thread, wait (max. 20 s)

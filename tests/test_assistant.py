@@ -156,7 +156,7 @@ try:
 
     # --- Schritt-Limit
     ask('ENDLOS')
-    ok(int(sql("select steps from vt_ai_jobs order by id desc limit 1")) <= 12 and last_reply()['body'] == 'Zu viele Schritte.', 'Schleife bricht nach höchstens 12 Schritten mit Zusammenfassung ab')
+    ok(int(sql("select steps from vt_ai_jobs order by id desc limit 1")) <= 20 and last_reply()['body'] == 'Zu viele Schritte.', 'Schleife bricht nach höchstens 20 Schritten mit Zusammenfassung ab')
 
     # --- Erwähnung in Projekt-Chat
     code, chans = a.api('GET', '/chat/channels', expect=200)

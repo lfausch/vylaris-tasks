@@ -146,6 +146,12 @@ return function (Router $r): void {
     $r->post("$a/assistant/actions/{id}/confirm", [AssistantController::class, 'confirm']);
     $r->post("$a/assistant/actions/{id}/reject", [AssistantController::class, 'reject']);
     $r->post("$a/assistant/actions/{id}/undo", [AssistantController::class, 'undo']);
+    $r->get("$a/assistant/memories", [AssistantController::class, 'memories']);
+    $r->post("$a/assistant/memories", [AssistantController::class, 'memoryAdd']);
+    $r->delete("$a/assistant/memories/{id}", [AssistantController::class, 'memoryDelete']);
+    $r->get("$a/assistant/reminders", [AssistantController::class, 'reminders']);
+    $r->post("$a/assistant/reminders", [AssistantController::class, 'reminderAdd']);
+    $r->delete("$a/assistant/reminders/{id}", [AssistantController::class, 'reminderDelete']);
     $r->get("$a/chat/channels", [ChatController::class, 'channels']);
     $r->get("$a/chat/channels/{id}/messages", [ChatController::class, 'messages']);
     $r->get("$a/chat/channels/{id}/poll", [ChatController::class, 'poll']);

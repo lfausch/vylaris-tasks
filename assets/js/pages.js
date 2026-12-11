@@ -241,13 +241,21 @@
     Alpine.data('settingsPage', (tab, isAdmin) => ({
       COLORS, tab: tab || 'profile', me: VT.me, isAdmin, profile: { name: VT.me.name, job_title: VT.me.job_title || '', color: VT.me.color, theme: (VT.me.prefs || {}).theme || 'default', email_notifications: (VT.me.prefs || {}).email !== false, capacity_hours: (VT.me.prefs || {}).capacity_hours || 40 },
       invites: [], inv: { email: '', workspace_id: '' }, keys: [], newKey: '', createdKey: '', log: null, logRows: [], adm: null, users: [], audit: [], upd: null, busy: false, smtpMsg: { ok: false, text: '', log: '' }, aiMsg: { ok: false, text: '' },
-      get sections() { const s = [{ k: 'profile', label: 'Profil', icon: 'bx-user' }, { k: 'invites', label: 'Einladungen', icon: 'bx-user-plus' }, { k: 'api', label: 'API-Schlüssel', icon: 'bx-key' }]; if (this.isAdmin) s.push({ k: 'branding', label: 'Branding', icon: 'bx-palette' }, { k: 'smtp', label: 'E-Mail (SMTP)', icon: 'bx-mail-send' }, { k: 'ai', label: 'KI-Assistent', icon: 'bx-bot' }, { k: 'cron', label: 'Cron & System', icon: 'bx-time-five' }, { k: 'users', label: 'Benutzer', icon: 'bx-group' }, { k: 'audit', label: 'Audit-Log', icon: 'bx-shield-quarter' }, { k: 'update', label: 'Updates', icon: 'bx-cloud-download' }); return s; },
+      get sections() { const s = [{ k: 'profile', label: 'Profil', icon: 'bx-user' }, { k: 'invites', label: 'Einladungen', icon: 'bx-user-plus' }, { k: 'api', label: 'API-Schlüssel', icon: 'bx-key' }, { k: 'memory', label: 'Assistent-Gedächtnis', icon: 'bx-brain' }]; if (this.isAdmin) s.push({ k: 'branding', label: 'Branding', icon: 'bx-palette' }, { k: 'smtp', label: 'E-Mail (SMTP)', icon: 'bx-mail-send' }, { k: 'ai', label: 'KI-Assistent', icon: 'bx-bot' }, { k: 'cron', label: 'Cron & System', icon: 'bx-time-five' }, { k: 'users', label: 'Benutzer', icon: 'bx-group' }, { k: 'audit', label: 'Audit-Log', icon: 'bx-shield-quarter' }, { k: 'update', label: 'Updates', icon: 'bx-cloud-download' }); return s; },
       async init() { this.$watch('tab', (v) => this.enter(v)); await this.enter(this.tab); },
+      mem: [], rem: [], newMem: '', newRem: { remind_at: '', text: '', instruction: '', repeat: 'none' },
+      async loadMemory() { [this.mem, this.rem] = await Promise.all([VT.get('/assistant/memories'), VT.get('/assistant/reminders')]); },
+      async addMem() { if (!this.newMem.trim()) return; await VT.post('/assistant/memories', { body: this.newMem }); this.newMem = ''; await this.loadMemory(); },
+      async delMem(m) { if (!(await VT.confirm(VT.t('mem_del_q'), m.body, VT.t('delete')))) return; await VT.del('/assistant/memories/' + m.id); await this.loadMemory(); },
+      async addRem() { const r = this.newRem; if (!r.remind_at || !(r.text.trim() || r.instruction.trim())) return; await VT.post('/assistant/reminders', { remind_at: r.remind_at.replace('T', ' '), text: r.text, instruction: r.instruction, repeat: r.repeat }); this.newRem = { remind_at: '', text: '', instruction: '', repeat: 'none' }; await this.loadMemory(); },
+      async delRem(r) { if (!(await VT.confirm(VT.t('rem_del_q'), r.text, VT.t('delete')))) return; await VT.del('/assistant/reminders/' + r.id); await this.loadMemory(); },
+      repeatLabel(k) { return ({ none: VT.t('rem_once'), daily: VT.t('rem_daily'), weekdays: VT.t('rem_weekdays'), weekly: VT.t('rem_weekly'), monthly: VT.t('rem_monthly') })[k]; },
       go(k) { this.tab = k; const u = new URL(location.href); u.searchParams.set('tab', k); history.replaceState({}, '', u); },
       async enter(v) {
         try {
           if (v === 'invites') this.invites = await VT.get('/invitations');
           if (v === 'api') this.keys = await VT.get('/api-keys');
+          if (v === 'memory') await this.loadMemory();
           if (this.isAdmin && ['branding', 'smtp', 'ai', 'cron', 'update'].includes(v) && !this.adm) this.adm = await VT.get('/admin/settings');
           if (this.isAdmin && v === 'users') this.users = await VT.get('/admin/users');
           if (this.isAdmin && v === 'audit') this.audit = await VT.get('/admin/audit?limit=150');

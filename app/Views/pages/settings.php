@@ -32,6 +32,26 @@
         <div class="card card-pad" x-show="log" x-cloak><div class="mb-2 flex items-center justify-between"><h3 class="text-sm" x-text="VT.t('log_for')+' '+(log||{}).name"></h3><button class="btn btn-ghost btn-xs" @click="log=null"><?= e(t('js.close')) ?></button></div><div class="max-h-64 overflow-auto"><template x-for="l in logRows" :key="l.id"><div class="flex gap-3 py-1 font-mono text-xs"><span class="w-32 shrink-0 text-mute" x-text="l.created_at"></span><span class="w-12 shrink-0 font-semibold" x-text="l.method"></span><span class="min-w-0 flex-1 truncate" x-text="l.path"></span><span class="w-10 shrink-0" :class="l.status>=400?'text-red-600':'text-emerald-600'" x-text="l.status"></span></div></template><p class="text-xs text-mute" x-show="!logRows.length"><?= e(t('js.no_log')) ?></p></div></div>
       </section>
 
+      <section x-show="tab==='memory'" x-cloak class="space-y-4">
+        <div class="card card-pad space-y-3"><h2 class="text-base"><?= e(t('js.mem_title')) ?></h2><p class="text-mute"><?= e(t('js.mem_intro')) ?></p>
+          <h3 class="text-sm font-semibold"><?= e(t('js.mem_notes')) ?></h3>
+          <p class="text-xs text-mute" x-show="!mem.length"><?= e(t('js.mem_empty')) ?></p>
+          <div class="divide-y divide-line"><template x-for="m in mem" :key="m.id"><div class="flex items-start gap-3 py-2"><i class="bx bx-brain mt-0.5 text-mute"></i><p class="min-w-0 flex-1 break-words" x-text="m.body"></p><button class="btn btn-ghost btn-icon btn-sm" @click="delMem(m)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div></template></div>
+          <form class="flex gap-2" @submit.prevent="addMem()"><input class="input flex-1" maxlength="600" x-model="newMem" placeholder="<?= e(t('js.mem_add')) ?>"><button class="btn btn-primary" type="submit"><i class="bx bx-plus"></i><?= e(t('js.add')) ?></button></form>
+        </div>
+        <div class="card card-pad space-y-3"><h2 class="text-base"><?= e(t('js.rem_title')) ?></h2>
+          <p class="text-xs text-mute" x-show="!rem.length"><?= e(t('js.rem_empty')) ?></p>
+          <div class="divide-y divide-line"><template x-for="r in rem" :key="r.id"><div class="flex items-start gap-3 py-2"><i class="bx bx-bell mt-0.5 text-mute"></i><div class="min-w-0 flex-1"><p class="break-words" x-text="r.text"></p><p class="text-xs text-mute"><span x-text="r.remind_at"></span> · <span x-text="repeatLabel(r.repeat)"></span><span x-show="r.instruction"> · <?= e(t('js.rem_with_job')) ?></span></p></div><button class="btn btn-ghost btn-icon btn-sm" @click="delRem(r)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div></template></div>
+          <form class="grid gap-3 border-t border-line pt-3 sm:grid-cols-2" @submit.prevent="addRem()">
+            <div><label class="label"><?= e(t('js.rem_when')) ?></label><input type="datetime-local" class="input" x-model="newRem.remind_at" required></div>
+            <div><label class="label"><?= e(t('js.rem_repeat')) ?></label><select class="input" x-model="newRem.repeat"><template x-for="k in ['none','daily','weekdays','weekly','monthly']" :key="k"><option :value="k" x-text="repeatLabel(k)"></option></template></select></div>
+            <div class="sm:col-span-2"><label class="label"><?= e(t('js.rem_text')) ?></label><input class="input" maxlength="600" x-model="newRem.text"></div>
+            <div class="sm:col-span-2"><label class="label"><?= e(t('js.rem_instruction')) ?></label><textarea class="input" rows="2" maxlength="1500" x-model="newRem.instruction"></textarea></div>
+            <div class="sm:col-span-2 flex justify-end"><button class="btn btn-primary" type="submit"><i class="bx bx-plus"></i><?= e(t('js.rem_add')) ?></button></div>
+          </form>
+        </div>
+      </section>
+
       <?php if (!empty($boot['is_admin'])): ?>
       <!-- Branding -->
       <section x-show="tab==='branding'" x-cloak class="card card-pad space-y-4">

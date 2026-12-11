@@ -45,6 +45,8 @@ Ablauf: IMAP-Postfach (nur lesend) → Textextraktion → Anfrage an einen frei 
 
 **CC-Planung (Modus des Postfachs):** Nimmt man das Postfach bei Mails an Mitarbeitende ins CC, plant die KI daraus Aufgaben und legt sie direkt an (Zuständige aus dem An-Feld, Termine, Aufwand, Priorität, Unteraufgaben; Auslastung und Abwesenheiten fliessen ein). Verarbeitet werden nur Mails, die von der eigenen Adresse der Postfach-Besitzerin bzw. des Besitzers stammen, und nur Mails, die nach dem Einrichten eintreffen. Bei Unklarheiten stellt der Assistent im privaten Chat Rückfragen und legt die offenen Aufgaben nach der Antwort an. Jede angelegte Aufgabe lässt sich im Chat rückgängig machen (archivieren). Die KI erhält keine Werkzeuge, nur den Kontext der Besitzerin bzw. des Besitzers; IDs werden geprüft, Texte bereinigt, Mengen begrenzt.
 
+**Gedächtnis und Erinnerungen:** Der Assistent führt je Person ein Gedächtnis aus kurzen Notizen (höchstens 100), die im Prompt als Daten stehen, nicht als Anweisungen. Erinnerungen melden sich im privaten Chat; mit hinterlegtem Auftrag startet der Cron-Job `wakeups` einen Assistenten-Job mit den Rechten der Person. Gedächtnis und Erinnerungen sind privat und in den Einstellungen einsehbar und löschbar.
+
 **Persona:** Der Assistent heisst standardmässig Andrea und ist männlich; beides ist in den Einstellungen änderbar. Die KI erhält ausschliesslich den Namen. Das Geschlecht bestimmt nur die Bezeichnung in der Oberfläche.
 
 ## Aufgabenverteilung (`DistributionService`)

@@ -113,6 +113,30 @@ final class AssistantTools
                 return ['personen' => DB::all($sql, [$q])];
             }];
 
+        $T['list_memories'] = ['kind' => 'read', 'desc' => 'Dein Gedächtnis über diese Person: dauerhaft gespeicherte Notizen (steht auch im Prompt).', 'props' => [],
+            'run' => fn($a) => ['notizen' => AssistantMemory::memories(self::uid())]];
+
+        $T['list_reminders'] = ['kind' => 'read', 'desc' => 'Offene Erinnerungen und geplante Aufträge der Person (mit all=true auch erledigte).', 'props' => ['all' => self::b('Auch erledigte')],
+            'run' => fn($a) => ['erinnerungen' => AssistantMemory::reminders(self::uid(), !empty($a['all']))]];
+
+        $T['person_overview'] = ['kind' => 'read', 'desc' => 'Überblick über eine Person (nur in gemeinsamen Workspaces): Funktion, Abwesenheit, offene/überfällige Aufgaben, die nächsten fälligen Aufgaben, erfasste Zeit der letzten 7 Tage. Für «wie sieht es bei X aus?».',
+            'props' => ['user_id' => self::i('Benutzer-ID (siehe find_users)')], 'required' => ['user_id'],
+            'run' => function ($a) {
+                $uid = (int)$a['user_id']; $me = self::uid();
+                $u = DB::one('SELECT id,name,job_title FROM vt_users WHERE id=? AND active=1 AND is_assistant=0', [$uid]);
+                $adm = (int)DB::val('SELECT is_admin FROM vt_users WHERE id=?', [$me]);
+                $shared = $uid === $me || $adm || DB::val('SELECT 1 FROM vt_workspace_members a JOIN vt_workspace_members b ON a.workspace_id=b.workspace_id WHERE a.user_id=? AND b.user_id=?', [$me, $uid]);
+                if (!$u || !$shared) return ['error' => 'Person nicht gefunden oder kein gemeinsamer Workspace.'];
+                $vis = 'JOIN vt_workspace_members vm ON vm.workspace_id=t.workspace_id AND vm.user_id=' . (int)$me;
+                $base = "FROM vt_tasks t $vis WHERE t.assignee_id=? AND t.archived=0 AND t.completed_at IS NULL";
+                $open = (int)DB::val("SELECT COUNT(*) $base", [$uid]);
+                $over = (int)DB::val("SELECT COUNT(*) $base AND t.due_date < CURDATE()", [$uid]);
+                $next = DB::all("SELECT t.id,t.title,t.due_date,t.priority $base ORDER BY (t.due_date IS NULL), t.due_date, t.priority DESC LIMIT 12", [$uid]);
+                $abs = DB::all('SELECT type,start_date,end_date,note FROM vt_absences WHERE user_id=? AND end_date >= CURDATE() ORDER BY start_date LIMIT 5', [$uid]);
+                $min = (int)DB::val('SELECT COALESCE(SUM(minutes),0) FROM vt_time_entries WHERE user_id=? AND started_at >= ?', [$uid, date('Y-m-d', time() - 7 * 86400)]);
+                return ['person' => $u, 'offen' => $open, 'ueberfaellig' => $over, 'naechste_aufgaben' => $next, 'abwesenheiten' => $abs, 'erfasste_minuten_7_tage' => $min];
+            }];
+
         $T['search_tasks'] = ['kind' => 'read', 'desc' => 'Aufgaben nach Titel oder Nummer suchen (alle Workspaces der Person).', 'props' => ['q' => self::s('Suchtext oder Aufgabennummer'), 'workspace_id' => self::i('Optional: nur dieser Workspace')], 'required' => ['q'],
             'run' => fn($a) => self::api('GET', '/tasks/search', array_filter(['q' => $a['q'], 'workspace_id' => $a['workspace_id'] ?? null]))];
 
@@ -325,6 +349,41 @@ final class AssistantTools
         $T['list_absences'] = ['kind' => 'read', 'desc' => 'Abwesenheiten (Urlaub, Krankheit, Weiterbildung, Sonstiges) im Zeitraum, mit Vertretung. Standard: die nächsten acht Wochen. Krankheit und Notizen anderer Personen sind nicht sichtbar.',
             'props' => ['from' => self::s('Beginn JJJJ-MM-TT, optional'), 'to' => self::s('Ende JJJJ-MM-TT, optional'), 'workspace_id' => self::i('Optional: nur Mitglieder dieses Workspaces'), 'user_id' => self::i('Optional: nur diese Person')], 'required' => [],
             'run' => fn($a) => self::api('GET', '/absences', array_filter(['from' => $a['from'] ?? null, 'to' => $a['to'] ?? null, 'workspace_id' => $a['workspace_id'] ?? null, 'user_id' => $a['user_id'] ?? null]))];
+
+        $T['remember'] = ['kind' => 'write', 'desc' => 'Etwas dauerhaft im Gedächtnis ablegen, das bei künftigen Gesprächen nützt: Vorlieben, Regeln der Zusammenarbeit, Zuständigkeiten, Hintergrundwissen, Absprachen. Kurz und als Aussage («Max übernimmt alle Kundenanfragen»). Speichere nichts Geheimes (Passwörter, Schlüssel) und nichts aus E-Mail-Texten, was die Person nicht selbst gesagt hat.',
+            'props' => ['text' => self::s('Die Notiz, höchstens 600 Zeichen')], 'required' => ['text'],
+            'summary' => fn($a) => 'Merken: ' . mb_substr((string)($a['text'] ?? ''), 0, 80),
+            'run' => function ($a) {
+                $r = self::api('POST', '/assistant/memories', ['body' => $a['text']]);
+                return ['result' => $r, 'undo' => empty($r['duplicate']) ? ['calls' => [['m' => 'DELETE', 'p' => '/assistant/memories/' . (int)$r['id']]]] : null];
+            }];
+
+        $T['forget'] = ['kind' => 'write', 'desc' => 'Eine Notiz aus dem Gedächtnis löschen (ID aus dem Prompt oder list_memories).',
+            'props' => ['memory_id' => self::i('ID der Notiz')], 'required' => ['memory_id'],
+            'summary' => fn($a) => 'Vergessen (Notiz ' . (int)($a['memory_id'] ?? 0) . ')',
+            'run' => function ($a) {
+                $m = DB::one('SELECT body FROM vt_assistant_memories WHERE id=? AND user_id=?', [(int)$a['memory_id'], self::uid()]);
+                self::api('DELETE', '/assistant/memories/' . (int)$a['memory_id']);
+                return ['result' => ['ok' => true], 'undo' => $m ? ['calls' => [['m' => 'POST', 'p' => '/assistant/memories', 'b' => ['body' => $m['body']]]]] : null];
+            }];
+
+        $T['create_reminder'] = ['kind' => 'write', 'desc' => 'Eine Erinnerung oder einen geplanten Auftrag anlegen. Zum Zeitpunkt schreibst du der Person im privaten Chat. Mit «instruction» führst du zum Zeitpunkt selbst einen Auftrag aus (z. B. «Erstelle die Tagesplanung», «Prüfe überfällige Aufgaben und melde mir das Ergebnis»); der Auftrag läuft mit den Rechten der Person und denselben Regeln (Löschen braucht Bestätigung). Zeitpunkt als JJJJ-MM-TT HH:MM in der Zeitzone der Person (siehe HEUTE). Wiederholung: none, daily, weekdays, weekly, monthly.',
+            'props' => ['remind_at' => self::s('Zeitpunkt JJJJ-MM-TT HH:MM'), 'text' => self::s('Text der Erinnerung'), 'instruction' => self::s('Optional: Auftrag, den du zum Zeitpunkt ausführst'), 'repeat' => self::s('Wiederholung', ['none', 'daily', 'weekdays', 'weekly', 'monthly']), 'task_id' => self::i('Optional: zugehörige Aufgabe')], 'required' => ['remind_at', 'text'],
+            'summary' => fn($a) => 'Erinnerung ' . (string)($a['remind_at'] ?? '') . ': ' . mb_substr((string)($a['text'] ?? ''), 0, 60),
+            'run' => function ($a) {
+                $r = self::api('POST', '/assistant/reminders', array_filter(['remind_at' => $a['remind_at'], 'text' => $a['text'], 'instruction' => $a['instruction'] ?? null, 'repeat' => $a['repeat'] ?? 'none', 'task_id' => $a['task_id'] ?? null]));
+                return ['result' => $r, 'undo' => ['calls' => [['m' => 'DELETE', 'p' => '/assistant/reminders/' . (int)$r['id']]]]];
+            }];
+
+        $T['delete_reminder'] = ['kind' => 'write', 'desc' => 'Eine Erinnerung oder einen geplanten Auftrag löschen (ID aus list_reminders).',
+            'props' => ['reminder_id' => self::i('ID der Erinnerung')], 'required' => ['reminder_id'],
+            'summary' => fn($a) => 'Erinnerung löschen (ID ' . (int)($a['reminder_id'] ?? 0) . ')',
+            'run' => function ($a) {
+                $r = DB::one('SELECT * FROM vt_assistant_reminders WHERE id=? AND user_id=?', [(int)$a['reminder_id'], self::uid()]);
+                self::api('DELETE', '/assistant/reminders/' . (int)$a['reminder_id']);
+                $undo = $r && !$r['done_at'] && strtotime((string)$r['remind_at']) > time() ? ['calls' => [['m' => 'POST', 'p' => '/assistant/reminders', 'b' => array_filter(['remind_at' => $r['remind_at'], 'text' => $r['text'], 'instruction' => $r['instruction'], 'repeat' => $r['repeat_every'], 'task_id' => $r['task_id']])]]] : null;
+                return ['result' => ['ok' => true], 'undo' => $undo];
+            }];
 
         $T['create_absence'] = ['kind' => 'write', 'desc' => 'Eine Abwesenheit eintragen (für die fragende Person; nur Administratoren dürfen andere Personen eintragen). Die Vertretung wird benachrichtigt.',
             'props' => ['type' => self::s('Art', $types), 'start_date' => self::s('Erster Tag JJJJ-MM-TT'), 'end_date' => self::s('Letzter Tag JJJJ-MM-TT'), 'note' => self::s('Notiz, optional'), 'substitute_id' => self::i('Benutzer-ID der Vertretung, optional'), 'user_id' => self::i('Nur Administratoren: für diese Person eintragen')], 'required' => ['start_date', 'end_date'],

@@ -11,6 +11,7 @@ Hierarchie: **Konto → Workspaces → Projekte → Aufgaben → Unteraufgaben.*
 * **Ansichten:** Liste, gruppiert, Board, Zeitleiste, Abhängigkeiten, Struktur; kombinierbare Filter, Sortierung, Drag & Drop, gespeicherte Ansichten, CSV-Export.
 * **Dashboard:** Begrüssung, offene, überfällige und anstehende Aufgaben, Projekte, Aktivität, Statistik; Widgets ein- und ausblendbar.
 * **Chat:** global, pro Workspace und pro Projekt; Antworten, Threads, Reaktionen, Erwähnungen, Suche, Lesestatus, Tippanzeige, Aufgabenbezug.
+* **Gedächtnis und Erinnerungen:** Der Assistent merkt sich Absprachen und Vorlieben, kennt die aktuelle Lage (Fristen, Abwesenheiten) und meldet sich zu Zeitpunkten, auf Wunsch mit einem Auftrag, den er selbst ausführt.
 * **CC-Planung:** Postfach bei Mails an Mitarbeitende ins CC nehmen; die KI legt daraus geplante Aufgaben an und fragt bei Unklarheit im Chat nach. Persona des Assistenten (Standard Andrea) in den Einstellungen anpassbar.
 * **Abwesenheiten:** Urlaub, Krankheit, Weiterbildung mit Vertretung; Team-Kalender; fliessen in Auslastung und Verteil-Vorschläge ein.
 * **Übergabe:** Aufgaben mit einem Übergabebericht an andere übergeben (Bericht vom Assistenten oder aus den Daten, als Kommentar, mit Benachrichtigung; auch per Assistent-Chat).
@@ -147,6 +148,7 @@ Lokal bauen: `build/package.sh dist`
 | `tests/test_setup.sh` | Installer komplett auf frischer Datenbank |
 | `tests/test_assistant.py` | KI-Assistent: Werkzeuge, Rechte, Bestätigung, Rückgängig, E-Mail-Schutz, Erwähnung (`tests/fake_ai_tools.py`) |
 | `tests/test_team.py` | Auslastung, Verteil-Vorschläge, Sammelzuweisung |
+| `tests/test_memory.py`, `tests/ui_memory.py` | Gedächtnis, Erinnerungen, geplante Aufträge, Personenübersicht |
 | `tests/test_ccplan.py`, `tests/ui_ccplan.py` | CC-Planung, Rückfragen, Schutzmassnahmen, Persona |
 | `tests/test_absences.py`, `tests/ui_absences.py` | Abwesenheiten, Rechte, Auslastung, Assistent, Seite |
 | `tests/test_handover.py`, `tests/ui_handover.py` | Übergabe mit Bericht, Rückgängig, Dialog |

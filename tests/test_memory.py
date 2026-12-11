@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Gedächtnis und Erinnerungen des Assistenten: API, Rechte, Prompt, Werkzeuge mit Rückgängig, Cron-Auslösung, wiederkehrende Aufträge, Lage im Kontext."""
+import sys, os, re, json, subprocess, time
+from datetime import datetime, timedelta
+sys.path.insert(0, os.path.dirname(__file__))
+from lib import *
+def esc(t): return json.dumps(t)[1:-1]
+def sql(q): return subprocess.run(['mysql', '-uvt', '-pvtpass', '--default-character-set=utf8mb4', 'vt_dev', '-N', '-e', q], capture_output=True, text=True).stdout.strip()
+sql('delete from vt_rate_limits; delete from vt_locks')
+subprocess.run('pkill -f fake_servers.py; pkill -f fake_ai_tools.py; pkill -f fake_cc.py', shell=True); time.sleep(0.5)
+srv = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(__file__), 'fake_ai_tools.py')]); time.sleep(1.0)
+n = 0
+def ok(c, m):
+    global n; n += 1
+    if not c: print('FEHLER:', m); srv.terminate(); sys.exit(1)
+    print('ok  ', m)
+try:
+    a = Client(); consume(a, login(a, 'admin@example.test')); refresh_csrf(a)
+    code, me = a.api('GET', '/me', expect=200); a.csrf = me['csrf']; AID = me['id']
+    a.api('PATCH', '/admin/settings', {'ai': {'enabled': True, 'endpoint': 'http://127.0.0.1:2199/v1', 'model': 'test-modell', 'key': 'k'}, 'assistant': {'enabled': True}}, expect=200)
+    sql(f'delete from vt_assistant_memories; delete from vt_assistant_reminders')
+    code, ws = a.api('POST', '/workspaces', {'name': 'Zeit-Gedächtnis-WS'}, expect=200); wid = ws['id']
+    BOB = f'mem{int(time.time())}@example.test'
+    a.api('POST', '/invitations', {'email': BOB, 'workspace_id': wid}, expect=200)
+    inv = re.search(r'(http://[^\s"<]+/invite/[A-Za-z0-9_\-]+)', decode_mail(latest_mail(BOB))).group(1)
+    bob = Client(); r = bob.s.get(inv); tok = re.search(r'name="_csrf" value="([^"]+)"', r.text).group(1)
+    bob.s.post(inv, data={'_csrf': tok, 'name': 'Bob Gedächtnis'}, allow_redirects=False)
+    code, bme = bob.api('GET', '/me', expect=200); bob.csrf = bme['csrf']; BID = bme['id']
+    ch = a.api('GET', '/assistant/channel', expect=200)[1]
+    bot = [u for u in a.api('GET', '/users')[1] if u['is_assistant']][0]['id']
+
+    # ---- Gedächtnis per API
+    code, m1 = a.api('POST', '/assistant/memories', {'body': 'Ich bevorzuge kurze Antworten'}, expect=200)
+    ok(a.api('POST', '/assistant/memories', {'body': 'Ich bevorzuge kurze Antworten'})[1].get('duplicate') is True, 'Doppelte Notiz wird nicht erneut gespeichert')
+    ok(a.api('POST', '/assistant/memories', {'body': '   '})[0] == 422, 'Leere Notiz abgelehnt')
+    ok(len(bob.api('GET', '/assistant/memories', expect=200)[1]) == 0, 'Gedächtnis ist privat')
+    ok(bob.api('DELETE', f'/assistant/memories/{m1["id"]}')[0] == 404, 'Fremde Notiz lässt sich nicht löschen')
+
+    # ---- Werkzeug «remember» mit Rückgängig, und Notiz erscheint im Prompt
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': 'MERKEN'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    ok(sql(f"select count(*) from vt_assistant_memories where user_id={AID} and body like 'Max übernimmt%'") == '1', 'Assistent merkt sich etwas auf Zuruf')
+    code, r = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=10', expect=200)
+    act = [x for x in r['messages'] if x['user_id'] == bot][-1]['ai_actions'][0]
+    ok(act['tool'] == 'remember' and act['undoable'], 'Notiz steht im Aktionsprotokoll mit Rückgängig')
+    a.api('POST', f'/assistant/actions/{act["id"]}/undo', {}, expect=200)
+    ok(sql(f"select count(*) from vt_assistant_memories where user_id={AID} and body like 'Max übernimmt%'") == '0', 'Rückgängig entfernt die Notiz')
+    a.api('POST', '/assistant/memories', {'body': 'Max übernimmt alle Kundenanfragen'}, expect=200)
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': 'KOMMENTAR task=0'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    log = open('/tmp/vt-fake/ai-tools.log').read()
+    ok(esc('GEDÄCHTNIS') in log and esc('Max übernimmt alle Kundenanfragen') in log and 'kurze Antworten' in log, 'Gedächtnis steht im Prompt')
+    ok('AKTUELLE LAGE' in log and 'Eigene offene Aufgaben' in log, 'Aktuelle Lage steht im Prompt')
+    mid = sql(f"select id from vt_assistant_memories where user_id={AID} and body like 'Max%'")
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': f'VERGESSEN mem={mid}'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    ok(sql(f'select count(*) from vt_assistant_memories where id={mid}') == '0', 'Assistent vergisst auf Zuruf')
+
+    # ---- Erinnerungen per API
+    soon = (datetime.now() + timedelta(minutes=30)).strftime('%Y-%m-%d %H:%M')
+    ok(a.api('POST', '/assistant/reminders', {'remind_at': '2020-01-01 10:00', 'text': 'alt'})[0] == 422, 'Zeitpunkt in der Vergangenheit abgelehnt')
+    ok(a.api('POST', '/assistant/reminders', {'remind_at': soon, 'text': ''})[0] == 422, 'Erinnerung ohne Text abgelehnt')
+    code, r1 = a.api('POST', '/assistant/reminders', {'remind_at': soon, 'text': 'Nur Hinweis'}, expect=200)
+    ok(len(a.api('GET', '/assistant/reminders', expect=200)[1]) >= 1 and bob.api('GET', '/assistant/reminders', expect=200)[1] == [], 'Erinnerungen sind privat')
+    ok(bob.api('DELETE', f'/assistant/reminders/{r1["id"]}')[0] == 404, 'Fremde Erinnerung lässt sich nicht löschen')
+
+    # ---- Cron: fällig machen und auslösen
+    sql(f"update vt_assistant_reminders set remind_at=date_sub(now(), interval 1 minute) where id={r1['id']}")
+    sql('delete from vt_locks'); secret = a.api('GET', '/admin/settings')[1]['cron']['secret']
+    r = requests.get(f'{BASE}/cron/wakeups?key={secret}'); ok(r.status_code == 200 and r.json()['result'].get('delivered') == 1, 'Cron liefert die fällige Erinnerung aus')
+    code, msgs = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=5', expect=200)
+    ok(any('Erinnerung: Nur Hinweis' in x['body'] for x in msgs['messages'] if x['user_id'] == bot), 'Erinnerung erscheint im privaten Chat')
+    ok(sql(f"select done_at is not null from vt_assistant_reminders where id={r1['id']}") == '1', 'Einmalige Erinnerung gilt als erledigt')
+    sql('delete from vt_locks'); r = requests.get(f'{BASE}/cron/wakeups?key={secret}'); ok(r.json()['result'].get('delivered') == 0, 'Nicht doppelt ausgeliefert')
+
+    # ---- Werkzeug «create_reminder» mit Auftrag und Wiederholung
+    sql('delete from vt_rate_limits')
+    when = (datetime.now() + timedelta(hours=2)).strftime('%Y-%m-%d %H:%M')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': f'ERINNERN {when}'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    row = sql(f"select id,repeat_every,instruction is not null from vt_assistant_reminders where user_id={AID} and text='Angebot prüfen' order by id desc limit 1").split('\t')
+    ok(len(row) == 3 and row[1] == 'daily' and row[2] == '1', 'Assistent legt Erinnerung mit Auftrag und Wiederholung an')
+    rid = row[0]
+    sql(f"update vt_assistant_reminders set remind_at=date_sub(now(), interval 1 minute) where id={rid}")
+    sql('delete from vt_locks'); r = requests.get(f'{BASE}/cron/wakeups?key={secret}')
+    ok(r.json()['result'].get('jobs') == 1, 'Fälliger Auftrag startet einen Assistenten-Job')
+    ok(sql(f"select done_at is null and remind_at > now() from vt_assistant_reminders where id={rid}") == '1', 'Wiederholung wird auf den nächsten Zeitpunkt gesetzt')
+    jid = sql(f'select id from vt_ai_jobs where user_id={AID} order by id desc limit 1')
+    ok(sql(f"select count(*) from vt_messages where id=(select message_id from vt_ai_jobs where id={jid}) and body like '%Fasse offene Aufgaben zusammen%'") == '1', 'Der Auftrag steht transparent im Chat')
+    a.api('POST', f'/assistant/jobs/{jid}/run', {}, expect=200)
+    ok(sql(f'select status from vt_ai_jobs where id={jid}') == 'done', 'Der Job läuft durch')
+    act = [x for x in a.api('GET', f'/assistant/actions?limit=20', expect=200)[1] if x['tool'] == 'create_reminder']
+    ok(act and act[0]['undoable'], 'Erinnerung hat Rückgängig')
+
+    # ---- Personenübersicht und Namenssuche
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': f'PERSON user={BID}'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    log = open('/tmp/vt-fake/ai-tools.log').read()
+    ok(esc('Bob Gedächtnis') in log and 'offen' in log, 'find_users und person_overview liefern Daten')
+    print(f'\nALLE {n} CHECKS BESTANDEN')
+finally:
+    srv.terminate()

@@ -15,6 +15,7 @@ final class CronService
         'mail' => ['Ausstehende E-Mail-Benachrichtigungen versenden', 30, 120],
         'imap' => ['E-Mail-Postfächer prüfen und KI-Analyse durchführen', 240, 600],
         'assistant' => ['KI-Assistent: liegengebliebene Aufträge abarbeiten', 60, 300],
+        'wakeups' => ['Assistent: fällige Erinnerungen und geplante Aufträge auslösen', 60, 120],
         'cleanup' => ['Bereinigungsarbeiten (Tokens, Logs, Rate-Limits, temporäre Dateien)', 3600, 300],
     ];
 
@@ -41,6 +42,7 @@ final class CronService
                 'mail' => ['sent' => Notifier::sendPendingEmails()],
                 'imap' => MailAiService::runAll(),
                 'assistant' => AssistantService::runPending(),
+                'wakeups' => AssistantMemory::deliverDue(),
                 'cleanup' => self::cleanup(),
             };
             $status = 'ok';
@@ -80,6 +82,7 @@ final class CronService
             @touch($f);
             self::run('mail');
             self::run('reminders');
+            self::run('wakeups');
             self::run('recurrence');
             self::run('cleanup');
         } catch (\Throwable $e) {

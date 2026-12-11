@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace VT\Controllers;
 
-use VT\Core\{Auth, HttpError, Request};
-use VT\Services\AssistantService;
+use VT\Core\{Auth, HttpError, Request, Security};
+use VT\Services\{AssistantMemory, AssistantService};
 
 /** Endpunkte rund um den KI-Assistenten: privater Kanal, Aufträge, Bestätigungen, Protokoll. */
 final class AssistantController
@@ -52,4 +52,26 @@ final class AssistantController
     {
         return AssistantService::log(Auth::id(), (int)($r->int('limit') ?? 50));
     }
+
+    // ---- Gedächtnis und Erinnerungen (je Person)
+
+    public static function memories(Request $r): array { return AssistantMemory::memories(Auth::id()); }
+
+    public static function memoryAdd(Request $r): array
+    {
+        if (!Security::hit('mem:' . Auth::id(), 60, 300)) throw new HttpError(429, t('err.rate'), 'rate_limited');
+        return AssistantMemory::remember(Auth::id(), $r->str('body'));
+    }
+
+    public static function memoryDelete(Request $r, array $p): array { AssistantMemory::forget(Auth::id(), (int)$p['id']); return ['ok' => true]; }
+
+    public static function reminders(Request $r): array { return AssistantMemory::reminders(Auth::id(), $r->str('all') === '1'); }
+
+    public static function reminderAdd(Request $r): array
+    {
+        if (!Security::hit('rem:' . Auth::id(), 60, 300)) throw new HttpError(429, t('err.rate'), 'rate_limited');
+        return AssistantMemory::addReminder(Auth::id(), ['remind_at' => $r->str('remind_at'), 'text' => $r->str('text'), 'instruction' => $r->str('instruction'), 'repeat' => $r->str('repeat') ?: 'none', 'task_id' => $r->int('task_id')]);
+    }
+
+    public static function reminderDelete(Request $r, array $p): array { AssistantMemory::deleteReminder(Auth::id(), (int)$p['id']); return ['ok' => true]; }
 }
