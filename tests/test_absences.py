@@ -61,6 +61,8 @@ try:
     ok(out.api('GET', f'/absences?user_id={AID}')[0] == 404, 'Abfrage einer fremden Person ohne Workspace: 404')
     ok(a.api('GET', f'/absences?workspace_id={ow}')[0] == 404, 'Fremder Workspace: 404')
     ok(a.api('GET', '/absences?from=2020-01-01&to=2026-01-01')[0] == 422, 'Zeitraum über einem Jahr wird abgelehnt')
+    sh = [u['id'] for u in bob.api('GET', '/users?shared=1', expect=200)[1]]
+    ok(AID in sh and CID in sh and BID not in sh and OID not in sh, 'Vertretungsliste (shared=1) enthält nur Personen aus gemeinsamen Workspaces, nicht sich selbst')
     # Rechte
     ok(bob.api('POST', '/absences', {'user_id': AID, 'start_date': str(d1), 'end_date': str(d2)})[0] == 403, 'Normale Nutzer tragen nichts für andere ein (403)')
     ok(bob.api('PATCH', f'/absences/{ab["id"]}', {'note': 'x'})[0] == 404 and bob.api('DELETE', f'/absences/{ab["id"]}')[0] == 404, 'Fremde ändern oder löschen nichts (404)')

@@ -110,7 +110,7 @@
       monday(d) { const x = VT.parseDate(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return VT.ymd(x); },
       async init() {
         this.from = this.monday(VT.today()); this.build();
-        try { this.users = (await VT.get('/users')).filter((u) => !u.is_assistant); await this.load(); } finally { this.loading = false; }
+        try { this.users = (await VT.get('/users' + (this.me.is_admin ? '' : '?shared=1'))).filter((u) => !u.is_assistant); await this.load(); } finally { this.loading = false; }
       },
       build() {
         const days = [], weeks = [], today = VT.today();

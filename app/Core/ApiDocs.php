@@ -15,7 +15,7 @@ final class ApiDocs
 GET /me | Eigenes Profil, Einstellungen und (bei Sitzungsanmeldung) CSRF-Token
 PATCH /me | Profil ändern | name, job_title, color, prefs{theme (default, light, dark, system), email, mute, dashboard, sidebar_collapsed, default_view}
 POST /me/avatar | Profilbild hochladen (multipart) | file
-GET /users | Alle Benutzer (Name, Farbe, Online-Status)
+GET /users | Alle Benutzer (Name, Farbe, Online-Status) | shared=1 (nur Personen aus gemeinsamen Workspaces)
 POST /invitations | Person per E-Mail einladen | email, workspace_id (optional)
 GET /invitations | Offene Einladungen
 DELETE /invitations/{id} | Einladung zurückziehen
