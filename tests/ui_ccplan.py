@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from lib import *
 from playwright.sync_api import sync_playwright
 def sql(q): return subprocess.run(['mysql', '-uvt', '-pvtpass', 'vt_dev', '-N', '-e', q], capture_output=True, text=True).stdout.strip()
-sql('delete from vt_rate_limits')
+sql('delete from vt_rate_limits'); sql('delete from vt_mail_accounts')
 sql("delete from vt_settings where `key` in ('assistant_name','assistant_gender','ai_endpoint','ai_model')"); sql("insert into vt_settings (`key`,value) values ('ai_endpoint','http://127.0.0.1:2199/v1'),('ai_model','test-modell')")
 n = 0
 def ok(c, m):

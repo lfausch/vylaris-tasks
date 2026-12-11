@@ -44,7 +44,7 @@
       <template x-for="a in accounts" :key="a.id"><div class="card card-pad"><div class="flex items-center gap-3"><i class="bx bx-envelope text-xl text-mute"></i><div class="min-w-0 flex-1"><p class="truncate font-medium"><span x-text="a.name"></span> <span class="badge ml-1 bg-primary/10 text-primary" x-show="a.mode==='cc'"><?= e(t('js.cc_mode_badge')) ?></span></p><p class="truncate text-xs text-mute" x-text="a.username+' @ '+a.host+':'+a.port+' · '+a.folder"></p></div><span class="badge" :class="a.active?'':'opacity-60'" x-text="a.active?VT.t('active'):VT.t('paused')"></span><button class="btn btn-secondary btn-sm" @click="checkAccount(a)"><i class="bx bx-refresh"></i><?= e(t('js.check_now')) ?></button><button class="btn btn-ghost btn-sm" @click="edit(a)"><i class="bx bx-edit"></i></button><button class="btn btn-ghost btn-icon btn-sm" @click="delAccount(a)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div>
         <p class="mt-2 text-xs text-red-600" x-show="a.last_error" x-text="a.last_error"></p><p class="mt-1 text-xs text-mute" x-show="a.last_checked_at" x-text="VT.t('last_checked')+' '+VT.relTime(a.last_checked_at)"></p></div></template>
     </div>
-    <button type="button" class="btn btn-primary mt-4" @click="edit(null)"><i class="bx bx-plus"></i><?= e(t('js.add_account')) ?></button>
+    <button type="button" class="btn btn-primary mt-4" x-show="!accounts.length" @click="edit(null)"><i class="bx bx-plus"></i><?= e(t('js.add_account')) ?></button>
 
     <div x-show="form" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" @keydown.escape.window="form=null">
       <div class="backdrop absolute inset-0" @click="form=null"></div>
