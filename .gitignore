@@ -1,0 +1,7 @@
+# Laufzeitdaten (nie einchecken)
+/storage/*
+!/storage/.htaccess
+node_modules/
+build/node_modules/
+*.log
+.DS_Store

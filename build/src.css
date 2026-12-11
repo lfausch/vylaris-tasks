@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('../vendor/fonts/inter-latin-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url('../vendor/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+@layer base {
+  :root {
+    --c-primary: 99 102 241; --c-secondary: 15 23 42; --c-accent: 245 158 11; --c-bg: 246 247 251; --r: 0.75rem;
+    --surface: 255 255 255; --sunken: 241 244 249; --line: 226 232 240; --ink: 15 23 42; --mute: 100 116 139;
+    color-scheme: light;
+  }
+  html.dark {
+    --surface: 17 22 35; --sunken: 12 16 27; --line: 36 44 62; --ink: 226 232 240; --mute: 142 155 176; --c-bg: 11 15 25;
+    color-scheme: dark;
+  }
+  html { font-feature-settings: 'cv11', 'ss01'; -webkit-text-size-adjust: 100%; }
+  body { @apply bg-app font-sans text-[14px] leading-5 text-ink antialiased; }
+  ::selection { background: rgb(var(--c-primary) / .22); }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--mute) / .35) transparent; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb { background: rgb(var(--mute) / .3); border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+  [x-cloak] { display: none !important; }
+  button, [role=button] { cursor: pointer; }
+  :focus-visible { outline: 2px solid rgb(var(--c-primary) / .55); outline-offset: 1px; }
+  h1, h2, h3 { @apply font-semibold tracking-tight; }
+}
+
+@layer components {
+  /* ---------- Schaltflächen (kein Eindrück-Effekt beim Klicken, nur Hover) ---------- */
+  .btn { @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50; }
+  .btn-primary { @apply border-transparent bg-primary text-white hover:bg-primary/90; }
+  .btn-secondary { @apply border-line bg-surface text-ink hover:bg-sunken; }
+  .btn-ghost { @apply border-transparent bg-transparent text-mute hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
+  .btn-danger { @apply border-transparent bg-red-600 text-white hover:bg-red-700; }
+  .btn-soft { @apply border-transparent bg-primary/10 text-primary hover:bg-primary/15; }
+  .btn-sm { @apply h-8 px-3 text-xs; }
+  .btn-xs { @apply h-7 gap-1 px-2 text-xs; }
+  .btn-icon { @apply w-9 px-0; }
+  .btn-icon.btn-sm { @apply w-8; }
+  .btn-icon.btn-xs { @apply w-7; }
+
+  /* ---------- Formulare ---------- */
+  .input, .select, .textarea { @apply w-full rounded-lg border border-line bg-surface px-3 text-[13px] text-ink shadow-none outline-none transition-colors placeholder:text-mute/70 hover:border-mute/40 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60; }
+  .input, .select { @apply h-9; }
+  .select { @apply appearance-none bg-no-repeat pr-8; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right .6rem center; }
+  .textarea { @apply min-h-[72px] py-2; }
+  .input-sm { @apply h-8 text-xs; }
+  .label { @apply mb-1 block text-xs font-medium text-mute; }
+  .hint { @apply mt-1 text-xs text-mute; }
+  .check { @apply h-4 w-4 shrink-0 cursor-pointer appearance-none rounded border border-mute/50 bg-surface transition-colors checked:border-primary checked:bg-primary; }
+  .check:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='white'%3E%3Cpath d='M12.2 4.8 6.7 10.3 3.8 7.4l-1 1 3.9 3.9 6.5-6.5z'/%3E%3C/svg%3E"); background-size: 100% 100%; }
+  .check-round { @apply rounded-full; }
+  .switch { @apply relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-mute/30 transition-colors checked:bg-primary; }
+  .switch::after { content: ''; @apply absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform; }
+  .switch:checked::after { transform: translateX(16px); }
+
+  /* ---------- Flächen ---------- */
+  .card { @apply rounded-xl border border-line bg-surface shadow-card; }
+  .card-pad { @apply p-5; }
+  .section-title { @apply text-[11px] font-semibold uppercase tracking-wider text-mute; }
+  .divider { @apply border-t border-line; }
+
+  /* ---------- Menüs & Dialoge ---------- */
+  .menu { @apply z-50 min-w-[180px] animate-pop-in rounded-xl border border-line bg-surface p-1 shadow-pop; }
+  .menu-item { @apply flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-ink transition-colors hover:bg-black/5 dark:hover:bg-white/10; }
+  .menu-item.active { @apply bg-primary/10 text-primary; }
+  .menu-item.danger { @apply text-red-600 hover:bg-red-500/10; }
+  .menu-sep { @apply my-1 border-t border-line; }
+  .menu-label { @apply px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-mute; }
+  .backdrop { @apply fixed inset-0 z-40 animate-fade-in bg-slate-950/40 backdrop-blur-[2px]; }
+  .modal { @apply relative mx-auto my-[8vh] w-full max-w-lg animate-pop-in rounded-2xl border border-line bg-surface shadow-pop; }
+  .modal-head { @apply flex items-center justify-between gap-3 border-b border-line px-5 py-3.5; }
+  .modal-body { @apply px-5 py-4; }
+  .modal-foot { @apply flex items-center justify-end gap-2 border-t border-line px-5 py-3; }
+  .drawer { @apply fixed inset-y-0 right-0 z-50 flex w-full max-w-[760px] animate-slide-in flex-col border-l border-line bg-surface shadow-pop; }
+
+  /* ---------- Kleinteile ---------- */
+  .badge { @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4; }
+  .chip { @apply inline-flex max-w-full items-center gap-1 truncate rounded-full border border-line bg-surface px-2 py-0.5 text-xs text-ink; }
+  .dot { @apply inline-block h-2 w-2 shrink-0 rounded-full; }
+  .avatar { @apply relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold uppercase text-white ring-2 ring-surface; }
+  .avatar img { @apply h-full w-full object-cover; }
+  .kbd { @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-line bg-sunken px-1 text-[10px] font-medium text-mute; }
+  .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-mute/15; }
+  .progress > span { @apply block h-full rounded-full bg-primary transition-all duration-300; }
+  .tabs { @apply flex items-center gap-1 border-b border-line; }
+  .tab { @apply -mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-[13px] font-medium text-mute transition-colors hover:text-ink; }
+  .tab.active { @apply border-primary text-ink; }
+  .seg { @apply inline-flex rounded-lg border border-line bg-sunken p-0.5; }
+  .seg > button { @apply inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-mute transition-colors hover:text-ink; }
+  .seg > button.active { @apply bg-surface text-ink shadow-card; }
+  .skeleton { @apply relative overflow-hidden rounded-md bg-mute/10; }
+  .skeleton::after { content: ''; @apply absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite]; background: linear-gradient(90deg, transparent, rgb(var(--mute) / .12), transparent); }
+  .empty { @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center text-mute; }
+  .empty i { @apply text-4xl opacity-60; }
+  .tip { @apply pointer-events-none absolute z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white shadow-pop; }
+
+  /* ---------- Navigation ---------- */
+  .nav-item { @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-mute transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
+  .nav-item.active { @apply bg-primary/10 text-primary; }
+  .nav-item i { @apply text-[18px]; }
+  .nav-count { @apply ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white; }
+
+  /* ---------- Aufgaben ---------- */
+  .task-row { @apply relative flex min-h-[38px] items-center gap-2 border-b border-line/70 px-3 text-[13px] transition-colors hover:bg-sunken/70; }
+  .task-row.selected { @apply bg-primary/5; }
+  .task-row.drop-before::before, .task-row.drop-after::after { content: ''; @apply absolute left-3 right-3 h-0.5 rounded bg-primary; }
+  .task-row.drop-before::before { top: -1px; } .task-row.drop-after::after { bottom: -1px; }
+  .task-row.drop-into { @apply bg-primary/10 ring-1 ring-inset ring-primary/40; }
+  .task-card { @apply cursor-grab rounded-xl border border-line bg-surface p-3 shadow-card transition-shadow hover:shadow-pop; }
+  .task-card.dragging, .task-row.dragging { @apply opacity-40; }
+  .col-drop { @apply bg-primary/5 ring-2 ring-inset ring-primary/30; }
+  .prio-flag { @apply text-[15px]; }
+
+  /* ---------- Rich Text ---------- */
+  .prose-vt { @apply text-[13.5px] leading-6 text-ink; overflow-wrap: anywhere; }
+  .prose-vt p { @apply my-1.5; }
+  .prose-vt h1 { @apply mb-1 mt-3 text-lg; } .prose-vt h2 { @apply mb-1 mt-3 text-base; } .prose-vt h3 { @apply mb-1 mt-2 text-sm; }
+  .prose-vt ul { @apply my-1.5 list-disc pl-5; } .prose-vt ol { @apply my-1.5 list-decimal pl-5; }
+  .prose-vt blockquote { @apply my-2 border-l-[3px] border-primary/40 pl-3 text-mute; }
+  .prose-vt code { @apply rounded bg-sunken px-1 py-0.5 font-mono text-[12px]; }
+  .prose-vt pre { @apply my-2 overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-[12px]; }
+  .prose-vt a { @apply text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary; }
+  .prose-vt hr { @apply my-3 border-line; }
+  .prose-vt .mention { @apply rounded bg-primary/10 px-1 font-medium text-primary; }
+  .rich { @apply rounded-lg border border-line bg-surface transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20; }
+  .rich-bar { @apply flex flex-wrap items-center gap-0.5 border-b border-line px-1.5 py-1; }
+  .rich-bar button { @apply inline-flex h-7 w-7 items-center justify-center rounded-md text-base text-mute transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
+  .rich-ed { @apply prose-vt min-h-[84px] px-3 py-2 outline-none; }
+  .rich-ed:empty::before { content: attr(data-placeholder); @apply pointer-events-none text-mute/70; }
+
+  /* ---------- Chat ---------- */
+  .msg { @apply relative flex gap-3 px-4 py-1 hover:bg-sunken/60; }
+  .msg-tools { @apply absolute -top-3.5 right-4 z-10 hidden items-center rounded-lg border border-line bg-surface p-0.5 shadow-card group-hover:flex; }
+  .react { @apply inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface px-2 text-xs text-mute transition-colors hover:border-primary/50; }
+  .react.mine { @apply border-primary/50 bg-primary/10 text-primary; }
+
+  /* ---------- Gantt / Graph ---------- */
+  .gantt-bar { @apply absolute flex h-5 cursor-grab items-center overflow-hidden rounded-md px-1.5 text-[11px] font-medium text-white shadow-card; }
+  .gantt-grid { background-image: linear-gradient(to right, rgb(var(--line) / .7) 1px, transparent 1px); }
+}
+
+@layer utilities {
+  .scroll-y { overflow-y: auto; overscroll-behavior: contain; }
+  .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+  .safe-b { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+@media print { .no-print { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

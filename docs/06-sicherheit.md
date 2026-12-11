@@ -1,0 +1,25 @@
+# Sicherheitskonzept
+
+| Bereich | Massnahme |
+| --- | --- |
+| SQL | Ausschliesslich Prepared Statements (PDO, echte Prepares) |
+| XSS | Ausgaben werden mit `e()` maskiert; Rich-Text und Chat laufen durch `Html::clean` (Whitelist für Tags, Attribute und Links, `rel="noopener noreferrer"`) |
+| CSRF | Token für alle zustandsändernden Sitzungs-Anfragen (Header `X-CSRF-Token` oder Formularfeld); API-Schlüssel-Anfragen brauchen keines |
+| Sitzungen | `HttpOnly`, `SameSite=Lax`, `Secure` bei HTTPS, eigenes Sitzungsverzeichnis, ID-Erneuerung bei Anmeldung, Sitzung wird beim Long-Polling freigegeben |
+| Anmeldung | Passwortlos; Magic Links 15 Minuten, einmalig, gehasht; Bestätigung per POST; Ratenbegrenzung je IP und je E-Mail (Brute-Force-Schutz), neutrale Antworten, die keine Konten verraten |
+| API-Schlüssel | Nur als Hash gespeichert, Präfix zur Anzeige, widerrufbar, Zugriffsprotokoll, 120 Anfragen pro Minute |
+| Geheimnisse | libsodium secretbox mit dem `app_key` aus `storage/config.php` (Datei `0640`) |
+| Uploads | Whitelist aus Endung **und** tatsächlichem MIME-Typ (`finfo`), Zufallsnamen, Ablage ausserhalb des Web-Zugriffs, Auslieferung nur nach Rechteprüfung, `Content-Disposition: attachment`, `nosniff`, CSP-Sandbox |
+| Workspace-Trennung | Jede Abfrage prüft die Mitgliedschaft; Fremdzugriff antwortet mit 404 |
+| Cron | Starkes Geheimnis (Vergleich mit `hash_equals`), Ratenbegrenzung gegen Raten, atomare Sperren in `vt_locks`, Mindestabstände je Job |
+| KI und IMAP | Nur lesender IMAP-Zugriff, Passwörter verschlüsselt, E-Mail-Inhalt als nicht vertrauenswürdig behandelt, nur Entwürfe, keine Werkzeuge für die KI, Endpunkt nur `https://` (oder localhost) |
+| Updates | Nur HTTPS und bekannte GitHub-Hosts, Prüfsumme, Zip-Slip-Schutz, Paketprüfung, Sicherung und automatischer Rollback von Code und Datenbank |
+| Audit | `vt_audit_log` protokolliert Anmeldungen, Einstellungen, Schlüssel, Updates und Cron-Zugriffsversuche |
+| Header | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store` für Seiten mit Sitzung |
+| Installer | Sperre über `storage/installed.lock` und Konfiguration, löscht sich selbst, Abschlussseite nur einmal und nur für die abschliessende Sitzung |
+
+## Hinweise für den Betrieb
+
+* Die Plattform sollte nur über HTTPS betrieben werden.
+* `storage/` darf nie öffentlich erreichbar sein. Auf Apache übernimmt das die mitgelieferte `.htaccess`.
+* Benutzer können IMAP-Postfächer mit beliebigem Host eintragen. Auf Servern mit internen Diensten empfiehlt sich, die Plattform nur vertrauenswürdigen Personen zugänglich zu machen (Registrierung ist ohnehin nur per Einladung möglich).

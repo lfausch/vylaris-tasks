@@ -1,0 +1,151 @@
+name: Release
+
+# Manuell auslösen: Actions -> Release -> Run workflow.
+# Erhöht VERSION, committet, setzt den Tag vX.Y.Z, baut das Installationspaket und veröffentlicht das Release.
+# Bereits vorhandene Versionen, Tags oder Releases werden nie überschrieben.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Art der Änderung: patch = kleine Änderung (letzte Stelle), minor = grosse Änderung (zweite Stelle), major = Grundsatzänderung, as-is = aktuelle Version aus VERSION unverändert veröffentlichen (z. B. erstes Release)"
+        type: choice
+        options: [patch, minor, major, as-is]
+        default: patch
+      notes:
+        description: "Versionshinweise (optional, Markdown). Leer = Abschnitt aus CHANGELOG.md oder automatisch erzeugte Liste"
+        type: string
+        required: false
+      dry_run:
+        description: "Nur Paket bauen und als Artefakt bereitstellen, nichts committen oder veröffentlichen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Quellcode laden
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: PHP einrichten
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_mysql, curl, zip, sodium, dom, fileinfo
+
+      - name: Neue Version berechnen
+        id: ver
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          current="$(tr -d ' \r\n' < VERSION)"
+          [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::VERSION ist keine gültige SemVer-Version: $current"; exit 1; }
+          major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"
+          case "$BUMP" in
+            major) major=$((major+1)); minor=0; patch=0 ;;
+            minor) minor=$((minor+1)); patch=0 ;;
+            patch) patch=$((patch+1)) ;;
+            as-is) ;;
+            *) echo "::error::Unbekannte Art: $BUMP"; exit 1 ;;
+          esac
+          new="$major.$minor.$patch"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+          echo "tag=v$new" >> "$GITHUB_OUTPUT"
+          echo "Aktuell $current, neu $new"
+
+      - name: Sicherstellen, dass nichts überschrieben wird
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then echo "::error::Der Tag $TAG existiert bereits"; exit 1; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::Das Release $TAG existiert bereits"; exit 1; fi
+
+      - name: Version setzen
+        env:
+          VERSION_NEW: ${{ steps.ver.outputs.version }}
+        run: echo "$VERSION_NEW" > VERSION
+
+      - name: Paket bauen
+        run: build/package.sh dist
+
+      - name: Paket prüfen
+        env:
+          VERSION_NEW: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c "vylaris-tasks-$VERSION_NEW.zip.sha256"
+          # Dateien müssen direkt im Wurzelverzeichnis liegen
+          unzip -Z1 "vylaris-tasks-$VERSION_NEW.zip" | grep -qx "index.php"
+          unzip -Z1 "vylaris-tasks-$VERSION_NEW.zip" | grep -qx "VERSION"
+          if unzip -Z1 "vylaris-tasks-$VERSION_NEW.zip" | grep -E '^(tests/|build/|\.github/|storage/config\.php)'; then
+            echo "::error::Das Paket enthält Dateien, die nicht hineingehören"; exit 1
+          fi
+          unzip -p "vylaris-tasks-$VERSION_NEW.zip" VERSION | grep -qx "$VERSION_NEW"
+
+      - name: Versionshinweise zusammenstellen
+        env:
+          VERSION_NEW: ${{ steps.ver.outputs.version }}
+          CURRENT: ${{ steps.ver.outputs.current }}
+          NOTES_INPUT: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          if [ -n "${NOTES_INPUT:-}" ]; then
+            printf '%s\n' "$NOTES_INPUT" > notes.md
+          elif grep -q "^## \[$VERSION_NEW\]" CHANGELOG.md 2>/dev/null; then
+            awk -v v="$VERSION_NEW" '$0 ~ "^## \\["v"\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+          else
+            { echo "Änderungen seit v$CURRENT:"; echo; git log --pretty='- %s' "v$CURRENT..HEAD" 2>/dev/null || git log --pretty='- %s' -n 30; } > notes.md
+          fi
+          { echo; echo "Installation: ZIP entpacken (die Dateien liegen direkt im Wurzelverzeichnis), in das Document-Root hochladen und \`setup.php\` im Browser öffnen. Bestehende Installationen aktualisieren sich in den Einstellungen unter «Updates»."; } >> notes.md
+
+      - name: Trockenlauf – Paket als Artefakt bereitstellen
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vylaris-tasks-${{ steps.ver.outputs.version }}
+          path: dist/*
+
+      - name: Version committen und taggen
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION_NEW: ${{ steps.ver.outputs.version }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          if ! git diff --cached --quiet; then git commit -m "Release $TAG"; fi
+          git tag -a "$TAG" -m "VylarisTasks $VERSION_NEW"
+          git push origin HEAD "refs/tags/$TAG"
+
+      - name: Release veröffentlichen
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NEW: ${{ steps.ver.outputs.version }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            "dist/vylaris-tasks-$VERSION_NEW.zip" \
+            "dist/vylaris-tasks-$VERSION_NEW.zip.sha256" \
+            --verify-tag \
+            --title "VylarisTasks $VERSION_NEW" \
+            --notes-file notes.md

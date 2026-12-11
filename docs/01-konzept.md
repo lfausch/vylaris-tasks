@@ -1,0 +1,64 @@
+# Konzept und Architektur
+
+VylarisTasks ist eine selbst gehostete Plattform für Aufgabenverwaltung und Zusammenarbeit. Sie läuft auf klassischem PHP-Shared-Hosting (Plesk, Apache) ohne Node, Docker, Daemons oder WebSockets und lässt sich vollständig per Browser installieren.
+
+## Leitentscheidungen
+
+| Thema | Entscheidung | Begründung |
+| --- | --- | --- |
+| Laufzeit | PHP 8.3, MySQL 5.7+ oder MariaDB 10.3+ | Auf Shared Hosting überall verfügbar |
+| Frontend | Tailwind CSS (zur Entwicklungszeit kompiliert), Alpine.js, Boxicons, Inter | Kein Build auf dem Server, keine Laufzeit-Abhängigkeiten |
+| Abhängigkeiten | Alle gebündelt, kein Composer auf dem Server | Upload per ZIP genügt |
+| Struktur | Ein Front-Controller, eigener Router, eigene Autoload-Regel `VT\X\Y` nach `app/X/Y.php` | Minimaler Fussabdruck, keine Framework-Abhängigkeit |
+| API | Eine einzige JSON-API unter `/api/v1` für Oberfläche und externe Anwendungen | Keine doppelte Logik, jede Funktion ist per API nutzbar |
+| Echtzeit | Chat über Long-Polling (bis 20 s), Zähler über kurzes Polling | WebSockets sind auf Shared Hosting nicht verfügbar |
+| Hintergrundarbeit | Geheime Cron-URLs mit Sperren, optional «Lazy Cron» bei Seitenaufrufen | Kein Shell-Zugriff nötig |
+| Geheimnisse | libsodium secretbox, Schlüssel aus `storage/config.php` | SMTP-, IMAP- und KI-Zugangsdaten nie im Klartext |
+| Sprache | Deutsch, zentrale Textverwaltung in `app/lang/*.php` | Keine Texte im Quellcode verstreut |
+| Whitelabel | Name, Logos, Favicon, Farben, Theme, Fusszeilen, Mail-Branding in der Datenbank | Keine fest eingebaute Marke |
+
+## Hierarchie und Rechte
+
+Konto → Workspaces → Projekte → Aufgaben → Unteraufgaben (bis Tiefe 8). Es gibt keine Organisationen oder Mandanten. Alle Benutzer haben dieselben Rechte; den Zugriff bestimmt allein die Mitgliedschaft im Workspace. Der erste Benutzer ist Administrator und verwaltet Branding, SMTP, KI, Cron, Updates und Benutzerkonten. Jeder Endpunkt prüft die Mitgliedschaft über `Access::*`; fremde Workspaces antworten mit 404, damit ihre Existenz nicht verraten wird.
+
+## Anmeldung
+
+Registrierung nur per Einladung (7 Tage gültig, E-Mail-Link). Anmeldung ohne Passwort über Magic Links: 15 Minuten gültig, einmal verwendbar, nur als SHA-256-Hash gespeichert. Der Link zeigt beim Öffnen nur eine Bestätigungsschaltfläche; erst der POST verbraucht das Token. So können E-Mail-Scanner Links nicht versehentlich entwerten.
+
+## Aufgabenlogik (`TaskService`)
+
+* Status haben eine Art: offen, aktiv, erledigt, archiviert. Namen und Farben sind pro Workspace frei konfigurierbar.
+* Priorität 0 bis 4 (keine, niedrig, normal, hoch, dringend).
+* Fortschritt wird rekursiv aus den Unteraufgaben berechnet, Projektfortschritt aus den Aufgaben.
+* Abhängigkeiten: Eine Aufgabe kann nicht aktiv oder erledigt werden, solange eine offene Abhängigkeit besteht (HTTP 409). Zyklen werden abgelehnt (HTTP 422).
+* Reihenfolge: Positionen sind Kommazahlen; beim Verschieben wird der Mittelwert der Nachbarn gebildet (`before_id`, `after_id`).
+* Wiederholung: täglich, wöchentlich, monatlich, jährlich oder benutzerdefiniert, entweder nach Erledigung oder im festen Rhythmus. Der Cron-Job `recurrence` erzeugt die nächste Aufgabe.
+* Zeiterfassung mit Timer (ein laufender Timer pro Benutzer) und manuellen Einträgen.
+
+## Chat
+
+Kanäle: global, je Workspace, je Projekt. Antworten und Threads, Reaktionen, Bearbeiten und Löschen (nur eigene), Anhänge, `@Erwähnungen` mit Benachrichtigung, `#Aufgabenverweise`, Suche, Lesestatus und Ungelesen-Zähler, Tippanzeige, Online-Status, Profilkarte, Aufgabe aus Nachricht erstellen. Der Server hält eine Poll-Anfrage bis zu 20 Sekunden offen und gibt dabei die PHP-Sitzung frei, damit andere Anfragen desselben Benutzers nicht blockieren.
+
+## KI-E-Mail-Assistent
+
+Ablauf: IMAP-Postfach (nur lesend) → Textextraktion → Anfrage an einen frei konfigurierbaren, OpenAI-kompatiblen Endpunkt → **Entwürfe** → Benutzer prüft, bearbeitet, gibt frei oder verwirft. Der Assistent kann keine E-Mails senden oder löschen: Der IMAP-Client kennt ausschliesslich `LOGIN`, `EXAMINE`, `UID SEARCH`, `UID FETCH BODY.PEEK` und `LOGOUT`. E-Mail-Inhalt gilt als nicht vertrauenswürdig: Er wird im Prompt klar abgegrenzt, die Antwort wird als reine Daten gelesen, unzulässige IDs werden verworfen, HTML wird entfernt, Prioritäten werden begrenzt und zusätzliche «Aktionen» in der Antwort werden ignoriert.
+
+## Updates
+
+Der Updater liest das neueste GitHub-Release, zeigt Versionshinweise an und startet erst nach Bestätigung. Er prüft Download-Host, HTTPS, Prüfsumme (`.sha256`) und Paketinhalt, sichert Code und Datenbank, setzt den Wartungsmodus, tauscht `app/`, `assets/`, `database/`, `docs/` und die Stammdateien aus, führt Migrationen aus und stellt bei **jedem** Fehler Code **und** Datenbank wieder her. Konfiguration, Uploads, Branding und Sicherungen (alles unter `storage/`) bleiben unangetastet.
+
+## Releases
+
+`VERSION` im Wurzelverzeichnis enthält die SemVer-Version. Der GitHub-Workflow `release.yml` (manuell auslösbar) erhöht die Version, committet, setzt den Tag `vX.Y.Z`, baut das Installationspaket und veröffentlicht das Release. Bereits vorhandene Versionen werden nie überschrieben.
+
+## Umsetzungsplan (erledigt)
+
+1. Konzept, Struktur, Datenbankmodell, Designsystem
+2. Kern: Bootstrap, Router, Datenbank, Migrationen, Texte, Branding, Anmeldung, Sicherheit
+3. Installer und Whitelabel
+4. Workspaces, Projekte, Aufgaben, Ansichten, Dashboard
+5. Chat, Benachrichtigungen, SMTP
+6. KI-Assistent, REST-API, Cron
+7. Updater, Release-Workflow, Dokumentation, Tests, Paket
+
+Die Tests (`tests/`) decken Kern, Betrieb, Updater, KI/IMAP, Installer und Browser-Bedienung ab (siehe README).
