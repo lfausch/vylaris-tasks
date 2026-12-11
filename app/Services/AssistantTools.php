@@ -103,6 +103,16 @@ final class AssistantTools
         $T['get_context'] = ['kind' => 'read', 'desc' => 'Aktuelle Workspaces, Mitglieder, Status, Labels und Projekte mit IDs (Auffrischung des Kontexts).', 'props' => [],
             'run' => fn($a) => ['kontext' => AssistantService::context(self::uid())]];
 
+        $T['find_users'] = ['kind' => 'read', 'desc' => 'Personen nach Name suchen (Teilname genügt, Gross-/Kleinschreibung egal) und ihre Benutzer-ID erhalten. Findet alle Personen, mit denen die Person einen Workspace teilt (Administratoren: alle aktiven). Nutze das, wenn jemand erwähnt wird und die ID unbekannt ist.',
+            'props' => ['q' => self::s('Name oder Namensteil')], 'required' => ['q'],
+            'run' => function ($a) {
+                $q = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string)$a['q'])) . '%';
+                $me = DB::one('SELECT is_admin FROM vt_users WHERE id=?', [self::uid()]);
+                $sql = 'SELECT DISTINCT u.id,u.name,u.job_title FROM vt_users u ' . ((int)($me['is_admin'] ?? 0) ? '' : 'JOIN vt_workspace_members a ON a.user_id=u.id JOIN vt_workspace_members b ON b.workspace_id=a.workspace_id AND b.user_id=' . (int)self::uid() . ' ')
+                    . 'WHERE u.active=1 AND u.is_assistant=0 AND u.name LIKE ? ORDER BY u.name LIMIT 15';
+                return ['personen' => DB::all($sql, [$q])];
+            }];
+
         $T['search_tasks'] = ['kind' => 'read', 'desc' => 'Aufgaben nach Titel oder Nummer suchen (alle Workspaces der Person).', 'props' => ['q' => self::s('Suchtext oder Aufgabennummer'), 'workspace_id' => self::i('Optional: nur dieser Workspace')], 'required' => ['q'],
             'run' => fn($a) => self::api('GET', '/tasks/search', array_filter(['q' => $a['q'], 'workspace_id' => $a['workspace_id'] ?? null]))];
 

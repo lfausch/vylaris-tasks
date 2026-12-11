@@ -421,7 +421,7 @@ final class AssistantService
         $rows = array_reverse($rows);
         $out = [];
         foreach ($rows as $r) {
-            $txt = preg_replace('/@\[(\d+)\|([^\]]*)\]/u', '@$2', (string)$r['body']) ?? '';
+            $txt = preg_replace('/@\[(\d+)\|([^\]]*)\]/u', '@$2 (Benutzer-ID $1)', (string)$r['body']) ?? '';
             if ((int)$r['user_id'] === $aid) $out[] = ['role' => 'assistant', 'content' => $txt];
             else {
                 $who = $r['name'] ?: 'Unbekannt';
