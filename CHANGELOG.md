@@ -2,6 +2,14 @@
 
 Versionierung nach SemVer: die zweite Stelle steigt bei grossen Änderungen, die letzte bei kleinen.
 
+## [1.3.0] - 2026-12-11
+
+- CC-Planung: Ein Postfach im Modus «CC-Planung» wird bei Mails an Mitarbeitende ins CC genommen. Die KI liest die Mail und legt die Aufgaben fertig geplant an: Zuständige aus den Empfängern im An-Feld, Termine (aus der Mail oder vorgeschlagen), Aufwand, Priorität, Unteraufgaben, Projekt. Sie berücksichtigt Auslastung und Abwesenheiten. Die Zuständigen werden benachrichtigt
+- Rückmeldung im Chat: Der Assistent schreibt, was er angelegt hat (mit Rückgängig je Aufgabe), und fragt nach, wenn etwas unklar ist. Seine Rückfrage führt er nach deiner Antwort im Chat zu Ende
+- Schutz: Es werden nur Mails verarbeitet, die du von deiner eigenen Adresse schickst; ältere Mails im Postfach werden nicht rückwirkend geplant; der Mailtext gilt als nicht vertrauenswürdig, die KI hat keine Werkzeuge, IDs werden geprüft, doppelte Aufgaben vermieden. Nach drei Fehlversuchen meldet der Assistent den Ausfall. Protokoll im KI-Postfach unter «CC-Planung»
+- Persona: Der Assistent heisst standardmässig Andrea (männlich). Name und Geschlecht lassen sich in den Einstellungen ändern. Die KI kennt nur den Namen, das Geschlecht bestimmt lediglich Bezeichnungen in der Oberfläche («KI-Assistent», «KI-Assistentin», «KI-Assistenz»). Bestehende eigene Namen bleiben erhalten
+- Neue Route `GET /api/v1/mail-plan-log`; Postfächer kennen `mode`, `address` und `default_project_id`; Migration `004_cc_planning.sql`
+
 ## [1.2.0] - 2026-12-11
 
 - Abwesenheiten: Urlaub, Krankheit, Weiterbildung und Sonstiges mit Zeitraum, Notiz und optionaler Vertretung (wird benachrichtigt). Eigene Seite mit Team-Kalender über sechs Wochen und der Liste eigener Einträge; Administratoren können Abwesenheiten für andere eintragen

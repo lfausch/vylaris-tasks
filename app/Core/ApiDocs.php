@@ -136,11 +136,12 @@ GET /chat/unread | Ungelesene Nachrichten gesamt
 GET /chat/profile/{id} | Profil einer Person
 ## E-Mail-Postfächer und KI-Entwürfe
 GET /mail-accounts | Eigene IMAP-Postfächer (ohne Passwort)
-POST /mail-accounts | Postfach hinzufügen (Passwort wird verschlüsselt) | name, host, port, encryption (ssl, tls, none), username, password, folder, default_workspace_id
+POST /mail-accounts | Postfach hinzufügen (Passwort wird verschlüsselt) | name, host, port, encryption (ssl, tls, none), username, address, password, folder, mode (drafts, cc), default_workspace_id, default_project_id
 PATCH /mail-accounts/{id} | Postfach ändern | wie bei POST
 DELETE /mail-accounts/{id} | Postfach entfernen
 POST /mail-accounts/test | Verbindung testen | host, port, encryption, username, password (oder id eines gespeicherten Postfachs), folder
 POST /mail-accounts/{id}/check | Jetzt auf neue E-Mails prüfen (nur lesend)
+GET /mail-plan-log | Protokoll der CC-Planung: zuletzt verarbeitete Mails und was daraus wurde |
 GET /drafts | Aufgabenentwürfe der KI | status (pending, approved, rejected)
 PATCH /drafts/{id} | Entwurf bearbeiten (nur solange er aussteht) | title, description, priority, due_date, workspace_id, project_id, assignee_id
 POST /drafts/{id}/approve | Entwurf freigeben und Aufgabe erstellen | optional Überschreibungen: title, description, workspace_id, project_id, assignee_id, priority, due_date

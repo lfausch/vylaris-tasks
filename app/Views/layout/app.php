@@ -30,7 +30,7 @@
       <a href="<?= e(url('')) ?>" class="nav-item <?= ($nav ?? '') === 'dashboard' ? 'active' : '' ?>"><i class="bx bx-home-alt-2"></i><?= e(t('nav.dashboard')) ?></a>
       <a href="<?= e(url('my-tasks')) ?>" class="nav-item <?= ($nav ?? '') === 'mytasks' ? 'active' : '' ?>"><i class="bx bx-task"></i><?= e(t('nav.my_tasks')) ?></a>
       <a href="<?= e(url('chat')) ?>" class="nav-item <?= ($nav ?? '') === 'chat' ? 'active' : '' ?>"><i class="bx bx-message-square-dots"></i><?= e(t('nav.chat')) ?><span class="nav-count" x-show="unreadChat>0" x-cloak x-text="unreadChat"></span></a>
-      <?php if (\VT\Services\AssistantService::enabled()): ?><a href="<?= e(url('assistant')) ?>" class="nav-item <?= ($nav ?? '') === 'assistant' ? 'active' : '' ?>"><i class="bx bx-bot"></i><?= e(t('nav.assistant')) ?></a><?php endif; ?>
+      <?php if (\VT\Services\AssistantService::enabled()): ?><a href="<?= e(url('assistant')) ?>" class="nav-item <?= ($nav ?? '') === 'assistant' ? 'active' : '' ?>"><i class="bx bx-bot"></i><?= e(\VT\Services\AssistantService::name()) ?></a><?php endif; ?>
       <a href="<?= e(url('notifications')) ?>" class="nav-item <?= ($nav ?? '') === 'notifications' ? 'active' : '' ?>"><i class="bx bx-bell"></i><?= e(t('nav.notifications')) ?><span class="nav-count" x-show="unreadNotif>0" x-cloak x-text="unreadNotif"></span></a>
       <a href="<?= e(url('absences')) ?>" class="nav-item <?= ($nav ?? '') === 'absences' ? 'active' : '' ?>"><i class="bx bx-calendar-x"></i><?= e(t('nav.absences')) ?></a>
       <a href="<?= e(url('inbox')) ?>" class="nav-item <?= ($nav ?? '') === 'inbox' ? 'active' : '' ?>"><i class="bx bx-envelope"></i><?= e(t('nav.inbox')) ?></a>

@@ -36,7 +36,20 @@ final class AssistantService
     public static function name(): string
     {
         $n = trim((string)Config::setting('assistant_name', ''));
-        return $n !== '' ? $n : 'Assistent';
+        return $n !== '' ? $n : 'Andrea';
+    }
+
+    /** Persona: 'm' (männlich, Standard), 'f' oder 'd'. Wirkt nur auf Bezeichnungen in der Oberfläche, die KI erhält ausschliesslich den Namen. */
+    public static function gender(): string
+    {
+        $g = (string)Config::setting('assistant_gender', 'm');
+        return in_array($g, ['m', 'f', 'd'], true) ? $g : 'm';
+    }
+
+    /** Bezeichnung der Rolle in der Oberfläche (KI-Assistent / KI-Assistentin / KI-Assistenz). */
+    public static function role(): string
+    {
+        return t(['m' => 'ai.role', 'f' => 'ai.role_f', 'd' => 'ai.role_d'][self::gender()]);
     }
 
     public static function syncName(): void
@@ -375,6 +388,7 @@ final class AssistantService
             . "- Fasse nach Änderungen kurz zusammen, was du getan hast. Verweise auf Aufgaben mit #[ID|Titel] und auf Personen mit @[ID|Name], so werden sie anklickbar.\n"
             . "- Nutze reinen Text, kurze Absätze und Listen mit «- ». Kein Markdown, keine Tabellen, keine Emojis. Höchstens ca. 1500 Zeichen, sofern nicht ausdrücklich mehr verlangt ist.\n"
             . "- Prioritäten: 0 keine, 1 niedrig, 2 normal, 3 hoch, 4 dringend. Datumsangaben immer als JJJJ-MM-TT.\n"
+            . "- E-Mails im CC-Postfach plant dein System automatisch. Hast du dazu im Chat Rückfragen gestellt und unter «Noch nicht angelegt» Aufgaben aufgelistet, dann ordne die Antwort der Person diesen Aufgaben zu und lege sie sofort mit den Werkzeugen an (mit Projekt, Zuständigen, Terminen, Aufwand und Unteraufgaben wie besprochen). Frage nicht erneut nach, was die Person schon beantwortet hat.\n"
             . "- Für Verteilung nutze zuerst die Werkzeuge «auslastung» und «verteilung_vorschlagen»; begründe Vorschläge mit Zahlen.\n"
             . ($extra !== '' ? "\nZUSÄTZLICHE ANWEISUNGEN DER ADMINISTRATION\n$extra\n" : '')
             . "\nHEUTE: " . $days[(int)date('w')] . ' ' . date('Y-m-d H:i') . "\n\nKONTEXT (vertrauenswürdig, Stand jetzt)\n" . $ctx;

@@ -19,6 +19,7 @@ final class MailAiController
     {
         return ['id' => (int)$a['id'], 'name' => $a['name'], 'host' => $a['host'], 'port' => (int)$a['port'], 'encryption' => $a['encryption'], 'username' => $a['username'],
             'folder' => $a['folder'], 'active' => (bool)$a['active'], 'default_workspace_id' => $a['default_workspace_id'] ? (int)$a['default_workspace_id'] : null,
+            'mode' => $a['mode'], 'address' => $a['address'], 'default_project_id' => $a['default_project_id'] ? (int)$a['default_project_id'] : null,
             'last_checked_at' => $a['last_checked_at'], 'last_error' => $a['last_error'], 'has_password' => $a['password_enc'] !== ''];
     }
 
@@ -37,8 +38,13 @@ final class MailAiController
         $enc = in_array($r->str('encryption'), ['ssl', 'tls', 'none'], true) ? $r->str('encryption') : 'ssl';
         $wid = $r->int('default_workspace_id');
         if ($wid) Access::workspace($uid, $wid);
+        $pid = $r->int('default_project_id');
+        if ($pid) { $proj = Access::project($uid, $pid); $wid = $wid ?: (int)$proj['workspace_id']; }
+        $addr = mb_strtolower(trim($r->str('address')));
+        if ($addr !== '' && !filter_var($addr, FILTER_VALIDATE_EMAIL)) throw new HttpError(422, t('err.invalid'), 'validation');
         $data = ['name' => mb_substr(trim($r->str('name')) ?: $host, 0, 80), 'host' => $host, 'port' => max(1, min(65535, (int)$r->int('port', 993))), 'encryption' => $enc,
-            'username' => mb_substr($user, 0, 190), 'folder' => mb_substr(trim($r->str('folder')) ?: 'INBOX', 0, 120), 'default_workspace_id' => $wid ?: null, 'active' => $r->input('active') === null ? 1 : (int)(bool)$r->input('active')];
+            'username' => mb_substr($user, 0, 190), 'folder' => mb_substr(trim($r->str('folder')) ?: 'INBOX', 0, 120), 'default_workspace_id' => $wid ?: null, 'default_project_id' => $pid ?: null,
+            'mode' => $r->str('mode') === 'cc' ? 'cc' : 'drafts', 'address' => $addr !== '' ? $addr : null, 'active' => $r->input('active') === null ? 1 : (int)(bool)$r->input('active')];
         if ($r->str('password') !== '') $data['password_enc'] = Crypto::encrypt($r->str('password'));
         elseif (!$cur) throw new HttpError(422, t('err.invalid'), 'validation');
         if ($cur) {
@@ -92,7 +98,20 @@ final class MailAiController
             DB::update('vt_mail_accounts', ['last_error' => mb_substr($e->getMessage(), 0, 250), 'last_checked_at' => now()], 'id=?', [$a['id']]);
             throw new HttpError(422, $e->getMessage(), 'imap_failed');
         }
-        return ['new_mails' => $n, 'note' => MailAiService::aiConfigured() ? t('inbox.analysis_cron') : t('inbox.ai_off')];
+        $planned = 0;
+        if ($a['mode'] === 'cc' && MailAiService::aiConfigured() && $n > 0 && Security::hit('ccplan:' . Auth::id(), 20, 300)) {
+            // CC-Planung sofort anstossen, damit man nicht auf den Cron wartet
+            foreach (DB::all('SELECT m.*, a.user_id, a.default_workspace_id, a.default_project_id, a.mode, a.address, a.username FROM vt_mail_messages m JOIN vt_mail_accounts a ON a.id=m.account_id WHERE m.analyzed=0 AND a.id=? ORDER BY m.id LIMIT 5', [$a['id']]) as $m) $planned += \VT\Services\MailPlanService::process($m);
+        }
+        return ['new_mails' => $n, 'planned' => $planned, 'note' => MailAiService::aiConfigured() ? t('inbox.analysis_cron') : t('inbox.ai_off')];
+    }
+
+    /** Protokoll der CC-Planung: zuletzt verarbeitete Mails mit Ergebnis. */
+    public static function planLog(Request $r): array
+    {
+        return array_map(fn($m) => ['id' => (int)$m['id'], 'subject' => $m['subject'], 'from' => $m['from_addr'], 'to' => $m['to_addrs'], 'cc' => $m['cc_addrs'], 'received_at' => $m['received_at'], 'planned_at' => $m['planned_at'],
+            'analyzed' => (bool)$m['analyzed'], 'outcome' => $m['outcome'] ?: ($m['analysis_error'] ? 'Wiederholung folgt: ' . $m['analysis_error'] : null), 'task_ids' => $m['created_tasks'] ? json_decode((string)$m['created_tasks'], true) : [], 'account' => $m['account_name']],
+            DB::all("SELECT m.*, a.name AS account_name FROM vt_mail_messages m JOIN vt_mail_accounts a ON a.id=m.account_id WHERE a.user_id=? AND a.mode='cc' ORDER BY m.id DESC LIMIT 40", [Auth::id()]));
     }
 
     // ---- Entwürfe

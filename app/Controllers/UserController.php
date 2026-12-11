@@ -62,7 +62,7 @@ final class UserController
         $showBot = \VT\Services\AssistantService::enabled();
         $shared = $r->int('shared', 0) === 1;
         $me = Auth::id();
-        return array_values(array_filter(array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'color' => $u['color'], 'job_title' => $u['is_assistant'] ? t('ai.role') : $u['job_title'], 'is_assistant' => (bool)$u['is_assistant'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null, 'online' => $u['last_seen'] && strtotime($u['last_seen']) > time() - 120],
+        return array_values(array_filter(array_map(fn($u) => ['id' => (int)$u['id'], 'name' => $u['name'], 'color' => $u['color'], 'job_title' => $u['is_assistant'] ? \VT\Services\AssistantService::role() : $u['job_title'], 'is_assistant' => (bool)$u['is_assistant'], 'avatar' => $u['avatar'] ? url('avatar/' . $u['id']) : null, 'online' => $u['last_seen'] && strtotime($u['last_seen']) > time() - 120],
             DB::all('SELECT id,name,color,job_title,avatar,last_seen,is_assistant FROM vt_users WHERE active=1' . ($showBot ? ' OR is_assistant=1' : '') . ' ORDER BY name')),
             fn($u) => !$shared || ($u['id'] !== $me && !$u['is_assistant'] && \VT\Services\AbsenceService::shareWorkspace($me, $u['id']))));
     }

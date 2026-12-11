@@ -130,11 +130,40 @@ final class ImapClient
         $h = self::headers($hdr);
         $text = self::textFrom($h, $body);
         return [
-            'from' => self::decodeWords($h['from'] ?? ''), 'subject' => self::decodeWords($h['subject'] ?? ''),
+            'from' => self::decodeWords($h['from'] ?? ''), 'to' => self::decodeWords($h['to'] ?? ''), 'cc' => self::decodeWords($h['cc'] ?? ''), 'subject' => self::decodeWords($h['subject'] ?? ''),
             'message_id' => isset($h['message-id']) ? trim($h['message-id']) : null,
             'date' => isset($h['date']) && ($t = strtotime($h['date'])) ? date('Y-m-d H:i:s', $t) : null,
             'body' => trim($text),
         ];
+    }
+
+    /**
+     * Zerlegt eine Adresszeile («Name <a@b.ch>, c@d.ch») in Einträge mit E-Mail (klein geschrieben) und Name.
+     * @return array<int,array{email:string,name:string}>
+     */
+    public static function addresses(string $line): array
+    {
+        $out = []; $buf = ''; $q = false; $angle = false;
+        foreach (preg_split('//u', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $ch) {
+            if ($ch === '"') $q = !$q;
+            elseif (!$q && $ch === '<') $angle = true;
+            elseif (!$q && $ch === '>') $angle = false;
+            if ($ch === ',' && !$q && !$angle) { $out[] = $buf; $buf = ''; continue; }
+            $buf .= $ch;
+        }
+        $out[] = $buf;
+        $res = [];
+        foreach ($out as $part) {
+            $part = trim($part);
+            if ($part === '') continue;
+            if (preg_match('/<([^<>@\s]+@[^<>\s]+)>/', $part, $m)) $email = $m[1];
+            elseif (preg_match('/([^\s<>",;]+@[^\s<>",;]+)/', $part, $m)) $email = $m[1];
+            else continue;
+            $name = trim(preg_replace('/<[^>]*>/', '', $part) ?? '', " \t\"'");
+            if ($name === $email) $name = '';
+            $res[] = ['email' => mb_strtolower($email), 'name' => $name];
+        }
+        return $res;
     }
 
     private static function split(string $raw): array

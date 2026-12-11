@@ -168,6 +168,7 @@ return function (Router $r): void {
     $r->delete("$a/mail-accounts/{id}", [MailAiController::class, 'accountDelete']);
     $r->post("$a/mail-accounts/test", [MailAiController::class, 'accountTest']);
     $r->post("$a/mail-accounts/{id}/check", [MailAiController::class, 'accountCheck']);
+    $r->get("$a/mail-plan-log", [MailAiController::class, 'planLog']);
     $r->get("$a/drafts", [MailAiController::class, 'drafts']);
     $r->patch("$a/drafts/{id}", [MailAiController::class, 'draftUpdate']);
     $r->post("$a/drafts/{id}/approve", [MailAiController::class, 'draftApprove']);

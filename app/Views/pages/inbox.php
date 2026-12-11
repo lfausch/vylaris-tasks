@@ -1,7 +1,7 @@
 <div class="mx-auto max-w-[1000px] px-4 py-6 sm:px-8" x-data="inboxPage">
   <div class="mb-5"><h1 class="text-2xl"><?= e(t('nav.inbox')) ?></h1><p class="text-mute"><?= e(t('js.inbox_sub')) ?></p></div>
   <div class="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"><i class="bx bx-shield-quarter mr-1 align-middle text-base"></i><?= e(t('js.inbox_safety')) ?></div>
-  <div class="tabs mb-4"><button type="button" class="tab" :class="{active:tab==='drafts'}" @click="tab='drafts'"><?= e(t('js.drafts')) ?> <span class="badge" x-show="drafts.length" x-text="drafts.length"></span></button><button type="button" class="tab" :class="{active:tab==='accounts'}" @click="tab='accounts'"><?= e(t('js.mail_accounts')) ?></button></div>
+  <div class="tabs mb-4"><button type="button" class="tab" :class="{active:tab==='drafts'}" @click="tab='drafts'"><?= e(t('js.drafts')) ?> <span class="badge" x-show="drafts.length" x-text="drafts.length"></span></button><button type="button" class="tab" :class="{active:tab==='accounts'}" @click="tab='accounts'"><?= e(t('js.mail_accounts')) ?></button><button type="button" class="tab" :class="{active:tab==='plan'}" @click="tab='plan'; loadPlan()"><?= e(t('js.cc_log')) ?></button></div>
 
   <div x-show="tab==='drafts'">
     <div class="mb-3 flex items-center gap-2"><div class="seg"><button type="button" :class="{active:status==='pending'}" @click="status='pending';loadDrafts()"><?= e(t('js.pending')) ?></button><button type="button" :class="{active:status==='approved'}" @click="status='approved';loadDrafts()"><?= e(t('js.approved')) ?></button><button type="button" :class="{active:status==='rejected'}" @click="status='rejected';loadDrafts()"><?= e(t('js.rejected')) ?></button></div>
@@ -28,10 +28,20 @@
     <div class="empty" x-show="!drafts.length && !loading"><i class="bx bx-bot"></i><p class="font-medium"><?= e(t('js.no_drafts')) ?></p><p class="text-xs"><?= e(t('js.no_drafts_hint')) ?></p></div>
   </div>
 
+  <div x-show="tab==='plan'" x-cloak>
+    <p class="mb-3 max-w-3xl text-xs text-mute"><?= e(t('js.cc_help')) ?></p>
+    <div class="card divide-y divide-line overflow-hidden">
+      <template x-for="m in plan" :key="m.id"><div class="px-4 py-3"><div class="flex items-center gap-2"><i class="bx bx-envelope text-lg text-mute"></i><p class="min-w-0 flex-1 truncate text-[13px] font-medium" x-text="m.subject||'(ohne Betreff)'"></p><span class="text-xs text-mute" x-text="VT.fmtDateTime(m.received_at)"></span></div>
+        <p class="mt-0.5 truncate text-xs text-mute" x-text="m.from+(m.to?' → '+m.to:'')"></p>
+        <p class="mt-1 text-xs" :class="m.analyzed?'':'text-mute'"><i class="bx align-middle" :class="m.analyzed?'bx-check-circle text-emerald-600':'bx-time-five'"></i> <span x-text="m.outcome||VT.t('cc_waiting')"></span> <template x-for="id in m.task_ids" :key="id"><a href="#" class="ml-1 text-primary hover:underline" @click.prevent="VT.openTask(id)">#<span x-text="id"></span></a></template></p></div></template>
+      <div class="empty" x-show="!plan.length"><i class="bx bx-envelope"></i><p><?= e(t('js.cc_empty')) ?></p></div>
+    </div>
+  </div>
+
   <div x-show="tab==='accounts'" x-cloak>
     <p class="mb-3 rounded-lg bg-sunken px-3 py-2 text-xs text-mute" x-show="!aiConfigured"><i class="bx bx-info-circle align-middle"></i> <?= e(t('js.ai_not_configured')) ?></p>
     <div class="space-y-3">
-      <template x-for="a in accounts" :key="a.id"><div class="card card-pad"><div class="flex items-center gap-3"><i class="bx bx-envelope text-xl text-mute"></i><div class="min-w-0 flex-1"><p class="truncate font-medium" x-text="a.name"></p><p class="truncate text-xs text-mute" x-text="a.username+' @ '+a.host+':'+a.port+' · '+a.folder"></p></div><span class="badge" :class="a.active?'':'opacity-60'" x-text="a.active?VT.t('active'):VT.t('paused')"></span><button class="btn btn-secondary btn-sm" @click="checkAccount(a)"><i class="bx bx-refresh"></i><?= e(t('js.check_now')) ?></button><button class="btn btn-ghost btn-sm" @click="edit(a)"><i class="bx bx-edit"></i></button><button class="btn btn-ghost btn-icon btn-sm" @click="delAccount(a)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div>
+      <template x-for="a in accounts" :key="a.id"><div class="card card-pad"><div class="flex items-center gap-3"><i class="bx bx-envelope text-xl text-mute"></i><div class="min-w-0 flex-1"><p class="truncate font-medium"><span x-text="a.name"></span> <span class="badge ml-1 bg-primary/10 text-primary" x-show="a.mode==='cc'"><?= e(t('js.cc_mode_badge')) ?></span></p><p class="truncate text-xs text-mute" x-text="a.username+' @ '+a.host+':'+a.port+' · '+a.folder"></p></div><span class="badge" :class="a.active?'':'opacity-60'" x-text="a.active?VT.t('active'):VT.t('paused')"></span><button class="btn btn-secondary btn-sm" @click="checkAccount(a)"><i class="bx bx-refresh"></i><?= e(t('js.check_now')) ?></button><button class="btn btn-ghost btn-sm" @click="edit(a)"><i class="bx bx-edit"></i></button><button class="btn btn-ghost btn-icon btn-sm" @click="delAccount(a)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div>
         <p class="mt-2 text-xs text-red-600" x-show="a.last_error" x-text="a.last_error"></p><p class="mt-1 text-xs text-mute" x-show="a.last_checked_at" x-text="VT.t('last_checked')+' '+VT.relTime(a.last_checked_at)"></p></div></template>
     </div>
     <button type="button" class="btn btn-primary mt-4" @click="edit(null)"><i class="bx bx-plus"></i><?= e(t('js.add_account')) ?></button>
@@ -47,6 +57,9 @@
           <div><label class="label"><?= e(t('js.password')) ?></label><input type="password" class="input" x-model="form.password" autocomplete="new-password" :placeholder="form.id?VT.t('keep_password'):''"></div>
           <div><label class="label"><?= e(t('js.folder')) ?></label><input class="input" x-model="form.folder" placeholder="INBOX"></div>
           <div><label class="label"><?= e(t('js.default_workspace')) ?></label><select class="select" x-model="form.default_workspace_id"><option value="">–</option><template x-for="w in VT.boot.workspaces" :key="w.id"><option :value="w.id" x-text="w.name"></option></template></select></div>
+          <div class="sm:col-span-2"><label class="label"><?= e(t('js.mail_mode')) ?></label><select class="select" x-model="form.mode"><option value="drafts"><?= e(t('js.mail_mode_drafts')) ?></option><option value="cc"><?= e(t('js.mail_mode_cc')) ?></option></select><p class="hint" x-show="form.mode==='cc'"><?= e(t('js.mail_mode_cc_hint')) ?></p></div>
+          <div x-show="form.mode==='cc'"><label class="label"><?= e(t('js.mail_address')) ?></label><input type="email" class="input" x-model="form.address" placeholder="planung@firma.ch"></div>
+          <div x-show="form.mode==='cc'"><label class="label"><?= e(t('js.default_project')) ?></label><select class="select" x-model="form.default_project_id" @focus="loadFormProjects()"><option value="">–</option><template x-for="p in formProjects" :key="p.id"><option :value="p.id" x-text="p.name"></option></template></select></div>
           <label class="flex items-center gap-2 sm:col-span-2"><input type="checkbox" class="check" x-model="form.active"><?= e(t('js.account_active')) ?></label>
           <p class="text-xs" :class="testMsg.ok?'text-emerald-600':'text-red-600'" x-show="testMsg.text" x-text="testMsg.text"></p>
         </div>
