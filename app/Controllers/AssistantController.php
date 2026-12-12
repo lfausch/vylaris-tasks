@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace VT\Controllers;
 
-use VT\Core\{Auth, HttpError, Request, Security};
+use VT\Core\{Auth, DB, HttpError, Request, Security};
 use VT\Services\{AssistantMemory, AssistantService};
 
 /** Endpunkte rund um den KI-Assistenten: privater Kanal, Aufträge, Bestätigungen, Protokoll. */
@@ -51,6 +51,20 @@ final class AssistantController
     public static function actions(Request $r): array
     {
         return AssistantService::log(Auth::id(), (int)($r->int('limit') ?? 50));
+    }
+
+    /** Löscht den gesamten privaten Chatverlauf mit dem Assistenten (Gedächtnis und Erinnerungen bleiben). */
+    public static function clearChannel(Request $r): array
+    {
+        self::ready();
+        $c = AssistantService::channelFor(Auth::id());
+        if (DB::val("SELECT 1 FROM vt_ai_jobs WHERE channel_id=? AND status IN ('pending','running') AND created_at > ?", [$c['id'], date('Y-m-d H:i:s', time() - 300)])) throw new HttpError(409, t('ai.clear_busy'), 'conflict');
+        $n = (int)DB::val('SELECT COUNT(*) FROM vt_messages WHERE channel_id=?', [$c['id']]);
+        DB::exec('DELETE FROM vt_ai_actions WHERE channel_id=?', [$c['id']]);
+        DB::exec('DELETE FROM vt_ai_jobs WHERE channel_id=?', [$c['id']]);
+        DB::exec('DELETE FROM vt_messages WHERE channel_id=?', [$c['id']]);
+        Security::audit('assistant.chat_cleared', null, ['messages' => $n]);
+        return ['ok' => true, 'deleted' => $n];
     }
 
     // ---- Gedächtnis und Erinnerungen (je Person)

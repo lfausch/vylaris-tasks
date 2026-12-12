@@ -120,6 +120,7 @@ GET /assistant/actions | Protokoll der Assistenten-Aktionen der Person | limit
 POST /assistant/actions/{id}/confirm | Vom Assistenten vorgeschlagene Aktion (Löschen, Sammeländerung) bestätigen und ausführen
 POST /assistant/actions/{id}/reject | Vorgeschlagene Aktion verwerfen
 POST /assistant/actions/{id}/undo | Bereits ausgeführte Assistenten-Aktion rückgängig machen
+DELETE /assistant/channel/messages | Gesamten privaten Chatverlauf mit dem Assistenten löschen (Gedächtnis und Erinnerungen bleiben)
 GET /assistant/memories | Gedächtnis des Assistenten (dauerhafte Notizen der Person)
 POST /assistant/memories | Notiz im Gedächtnis ablegen (höchstens 100) | body
 DELETE /assistant/memories/{id} | Notiz vergessen

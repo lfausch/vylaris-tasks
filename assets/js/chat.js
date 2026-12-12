@@ -150,6 +150,7 @@
         } catch (e) { /* Hinweis erfolgt */ } finally { this.sending = false; }
       },
       async saveEdit() { const e = this.editing; if (!e || !e.body.trim()) return; try { const m = await VT.patch('/chat/messages/' + e.id, { body: e.body }); this.upsert(this.messages, m); if (this.thread) this.upsert(this.threadMsgs, m); this.editing = null; } catch (er) { /* Hinweis */ } },
+      async clearAi() { if (!this.isAi || !(await VT.confirm(VT.t('ai_clear_q'), VT.t('ai_clear_hint'), VT.t('delete')))) return; await VT.del('/assistant/channel/messages'); this.messages = []; this.thread = null; this.hasMore = false; },
       async del(m) { if (!(await VT.confirm(VT.t('delete_message') + '?', null, VT.t('delete')))) return; await VT.del('/chat/messages/' + m.id); m.deleted = true; m.body = ''; m.reactions = []; m.attachments = []; },
       async react(m, key) { try { const r = await VT.post('/chat/messages/' + m.id + '/reactions', { reaction: key }); Object.assign(m, { reactions: r.reactions }); } catch (e) { /* Hinweis */ } },
       async doSearch() { const q = this.searchQ.trim(); if (q.length < 2) { this.searchRes = []; return; } this.searchRes = await VT.get('/chat/channels/' + this.ch.id + '/search?q=' + encodeURIComponent(q)); },

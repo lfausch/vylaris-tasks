@@ -17,6 +17,7 @@
       <?php if (!empty($chatList)): ?><button type="button" class="btn btn-ghost btn-icon btn-sm md:hidden" @click="listOpen=!listOpen" aria-label="<?= e(t('js.channels')) ?>"><i class="bx bx-menu"></i></button><?php endif; ?>
       <i class="bx text-lg text-mute" :class="icon(ch)"></i>
       <h2 class="min-w-0 flex-1 truncate text-[15px]" x-text="ch ? ch.name : ''"></h2>
+      <button type="button" class="btn btn-ghost btn-sm" x-show="isAi" x-cloak @click="clearAi()"><i class="bx bx-trash"></i><?= e(t('js.ai_clear')) ?></button>
       <span class="hidden items-center gap-1 text-xs text-mute sm:flex"><span class="dot bg-emerald-500"></span><span x-text="online.length+' '+VT.t('online')"></span></span>
       <div class="relative"><i class="bx bx-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-mute"></i><input type="search" class="input input-sm w-[130px] pl-8 sm:w-[190px]" x-model="searchQ" @input.debounce.300ms="doSearch()" placeholder="<?= e(t('js.search')) ?>" aria-label="<?= e(t('js.search_messages')) ?>"></div>
     </header>

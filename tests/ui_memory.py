@@ -35,6 +35,14 @@ with sync_playwright() as p:
     ok(sql("select repeat_every from vt_assistant_reminders where text='UI-Erinnerung'") == 'weekdays' and pg.locator('text=werktags').count() >= 1, 'Erinnerung mit Wiederholung angelegt')
     pg.click('.card:has-text("UI-Notiz") button[aria-label="Löschen"] >> nth=0'); pg.locator('.modal[role=dialog] >> visible=true').first.wait_for(); pg.click('.modal[role=dialog] >> visible=true >> button:has-text("Löschen")'); pg.wait_for_timeout(500)
     ok(sql("select count(*) from vt_assistant_memories") == '0', 'Notiz lässt sich vergessen')
+    pg.goto(BASE + '/assistant'); pg.wait_for_selector('button:has-text("Chat löschen")')
+    pg.fill('textarea', 'Hallo Test'); pg.keyboard.press('Enter'); pg.wait_for_selector('text=Hallo Test')
+    for _ in range(40):
+        if sql("select count(*) from vt_ai_jobs where status in ('pending','running')") == '0': break
+        time.sleep(0.5)
+    pg.wait_for_timeout(1000)
+    pg.click('button:has-text("Chat löschen")'); pg.locator('.modal[role=dialog] >> visible=true').first.wait_for(); pg.click('.modal[role=dialog] >> visible=true >> button:has-text("Löschen")'); pg.wait_for_timeout(800)
+    ok(pg.locator('text=Hallo Test').count() == 0, 'Chat mit dem Assistenten lässt sich in der Oberfläche löschen')
     ok(not errs, 'keine Konsolenfehler: ' + str(errs))
     b.close()
 print(f'\nALLE {n} CHECKS BESTANDEN')

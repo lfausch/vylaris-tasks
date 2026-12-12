@@ -15,6 +15,7 @@ return [
     'err.server' => 'Es ist ein unerwarteter Fehler aufgetreten. Bitte versuche es später erneut.',
     'err.maintenance' => 'Die Anwendung wird gerade aktualisiert. Bitte versuche es in wenigen Minuten erneut.',
     'err.mail_single' => 'Es ist nur ein KI-Postfach für die ganze Plattform möglich. Das bestehende muss zuerst gelöscht werden.',
+    'ai.clear_busy' => 'Der Assistent arbeitet gerade. Warte kurz, bis er fertig ist.',
     'ai.memory_full' => 'Das Gedächtnis ist voll (100 Notizen). Vergiss zuerst etwas.',
     'ai.reminder_full' => 'Es sind schon 100 offene Erinnerungen vorhanden.',
     'ai.reminder_past' => 'Der Zeitpunkt der Erinnerung liegt in der Vergangenheit.',

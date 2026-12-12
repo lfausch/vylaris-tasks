@@ -481,6 +481,7 @@ return [
     'js.abs_note' => 'Notiz (optional)',
     'js.abs_privacy' => 'Andere sehen die Zeit und die Vertretung. Krankheit erscheint für sie als «Sonstiges», die Notiz sehen nur du und Administratoren.',
     'js.abs_saved' => 'Gespeichert',
+    'js.ai_clear' => 'Chat löschen', 'js.ai_clear_q' => 'Gesamten Chat mit dem Assistenten löschen?', 'js.ai_clear_hint' => 'Alle Nachrichten und Aktionsprotokolle (inklusive «Rückgängig») werden entfernt. Gedächtnis und Erinnerungen bleiben erhalten.',
     'js.mem_del_q' => 'Notiz vergessen?',
     'js.rem_del_q' => 'Erinnerung löschen?',
     'js.rem_once' => 'einmalig', 'js.rem_daily' => 'täglich', 'js.rem_weekdays' => 'werktags', 'js.rem_weekly' => 'wöchentlich', 'js.rem_monthly' => 'monatlich',

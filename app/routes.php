@@ -141,6 +141,7 @@ return function (Router $r): void {
 
     // Chat
     $r->get("$a/assistant/channel", [AssistantController::class, 'channel']);
+    $r->delete("$a/assistant/channel/messages", [AssistantController::class, 'clearChannel']);
     $r->post("$a/assistant/jobs/{id}/run", [AssistantController::class, 'run']);
     $r->get("$a/assistant/actions", [AssistantController::class, 'actions']);
     $r->post("$a/assistant/actions/{id}/confirm", [AssistantController::class, 'confirm']);
