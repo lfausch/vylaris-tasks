@@ -16,12 +16,12 @@
       <div class="seg"><button type="button" :class="{active:filter==='active'}" @click="filter='active'"><?= e(t('js.proj_active')) ?></button><button type="button" :class="{active:filter==='planned'}" @click="filter='planned'"><?= e(t('js.proj_planned')) ?></button><button type="button" :class="{active:filter==='completed'}" @click="filter='completed'"><?= e(t('js.proj_done')) ?></button><button type="button" :class="{active:filter==='archived'}" @click="filter='archived'"><?= e(t('js.proj_archived')) ?></button></div>
       <div class="ml-auto flex -space-x-2"><template x-for="m in meta.members.slice(0,8)" :key="m.id"><span class="avatar h-7 w-7 border-2 border-app text-[10px]" :style="'background:'+m.color" :title="m.name" x-html="VT.avatar(m)"></span></template></div>
     </div>
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
       <template x-for="p in shown" :key="p.id">
-        <a :href="VT.url('w/'+ws.id+'/p/'+p.id)" class="card group block p-4 transition-shadow hover:shadow-pop">
-          <div class="mb-3 flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl text-lg text-white" :style="'background:'+p.color"><i class="bx" :class="'bx-'+(p.icon||'folder').replace(/^bx-/,'')"></i></span><div class="min-w-0 flex-1"><p class="truncate font-semibold" x-text="p.name"></p><p class="text-xs text-mute" x-text="statusLabel(p.status)+(p.end_date?' · bis '+VT.fmtDate(p.end_date):'')"></p></div><i class="bx" :class="VT.prio(p.priority).icon" :style="'color:'+VT.prio(p.priority).color" x-show="p.priority>2"></i></div>
+        <a :href="VT.url('w/'+ws.id+'/p/'+p.id)" class="card group block min-w-0 overflow-hidden p-4 transition-shadow hover:shadow-pop">
+          <div class="mb-3 flex items-center gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg text-white" :style="'background:'+p.color"><i class="bx" :class="'bx-'+(p.icon||'folder').replace(/^bx-/,'')"></i></span><div class="min-w-0 flex-1"><p class="line-clamp-2 break-words font-semibold leading-snug" :title="p.name" x-text="p.name"></p><p class="text-xs text-mute" x-text="statusLabel(p.status)+(p.end_date?' · bis '+VT.fmtDate(p.end_date):'')"></p></div><i class="bx" :class="VT.prio(p.priority).icon" :style="'color:'+VT.prio(p.priority).color" x-show="p.priority>2"></i></div>
           <div class="progress"><span :style="'width:'+p.progress+'%;background:'+p.color"></span></div>
-          <div class="mt-2 flex items-center justify-between text-xs text-mute"><span x-text="p.progress+'% · '+p.task_done+'/'+p.task_total+' Aufgaben'"></span><span class="font-medium text-red-600" x-show="p.task_overdue" x-text="p.task_overdue+' überfällig'"></span></div>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-mute"><span x-text="p.progress+'% · '+p.task_done+'/'+p.task_total+' Aufgaben'"></span><span class="font-medium text-red-600" x-show="p.task_overdue" x-text="p.task_overdue+' überfällig'"></span></div>
         </a>
       </template>
     </div>
