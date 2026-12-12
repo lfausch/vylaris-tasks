@@ -100,6 +100,19 @@ try:
     a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
     log = open('/tmp/vt-fake/ai-tools.log').read()
     ok(esc('Bob Gedächtnis') in log and 'offen' in log, 'find_users und person_overview liefern Daten')
+    # ---- Nachfrage-Schleife: Zustimmung ohne Werkzeugaufruf wird einmal angestossen
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': 'Ja NUDGE'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    code, msgs = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=3', expect=200)
+    last = [x for x in msgs['messages'] if x['user_id'] == bot][-1]['body']
+    ok(last == 'Erledigt.', 'Zustimmung ohne Werkzeugaufruf löst genau einen Anstoss aus und der Assistent handelt')
+    ok(int(sql("select steps from vt_ai_jobs order by id desc limit 1")) == 3, 'Anstoss erfolgt nur einmal')
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': 'NUDGE'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    code, msgs = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=3', expect=200)
+    ok('Soll ich das tun' in [x for x in msgs['messages'] if x['user_id'] == bot][-1]['body'] and int(sql("select steps from vt_ai_jobs order by id desc limit 1")) == 1, 'Ohne Zustimmung wird nicht angestossen')
     print(f'\nALLE {n} CHECKS BESTANDEN')
 finally:
     srv.terminate()

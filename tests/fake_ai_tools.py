@@ -31,6 +31,10 @@ def plan(user, sysmsg):
         return [[('get_task', {'task_id': t}), ('update_task', {'task_id': t, 'title': 'Hacker'})]], 'Kein Zugriff.'
     if 'VERTEILEN' in user:
         return [[('workload', {'workspace_id': one(user, 'ws')}), ('suggest_distribution', {'workspace_id': one(user, 'ws'), 'rebalance': True})]], 'Vorschläge erstellt.'
+    if 'Rufe jetzt die Werkzeuge auf' in user:
+        return [[('find_users', {'q': 'bob'})]], 'Erledigt.'
+    if 'NUDGE' in user:
+        return [], 'Ich erstelle die Aufgabe. Soll ich das tun?'
     if 'CHAT' in user:
         return [[('post_chat_message', {'channel_id': ch, 'text': 'Hinweis aus dem Assistenten'})]], 'Nachricht gesendet.'
     if 'MERKEN' in user:
