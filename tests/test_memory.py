@@ -113,6 +113,45 @@ try:
     a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
     code, msgs = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=3', expect=200)
     ok('Soll ich das tun' in [x for x in msgs['messages'] if x['user_id'] == bot][-1]['body'] and int(sql("select steps from vt_ai_jobs order by id desc limit 1")) == 1, 'Ohne Zustimmung wird nicht angestossen')
+    # ---- plan_work: Projekt, Aufgaben und Unteraufgaben in einem Schritt
+    sql('delete from vt_rate_limits')
+    code, ws2 = a.api('POST', '/workspaces', {'name': 'Zeit-Plan-WS'}, expect=200); w2 = ws2['id']
+    fremd = int(sql("select id from vt_users where is_assistant=0 and id not in (select user_id from vt_workspace_members where workspace_id=%d) order by id desc limit 1" % w2))
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': f'PLANWERK ws={w2} user={AID} fremd={fremd}'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    pid = sql(f"select id from vt_projects where workspace_id={w2} and name='Zeit-Kurse'")
+    ok(pid != '' and sql(f"select count(*) from vt_projects where workspace_id={w2} and name='Zeit-Kurse'") == '1', 'plan_work legt das Projekt an')
+    ok(sql(f"select count(*) from vt_tasks where project_id={pid} and parent_id is null") == '3', 'plan_work legt alle drei Aufgaben an')
+    ok(sql(f"select count(*) from vt_tasks where project_id={pid} and parent_id is not null") == '3', 'plan_work legt die Unteraufgaben an')
+    ok(sql(f"select concat(priority,'/',estimate_minutes,'/',assignee_id) from vt_tasks where project_id={pid} and title like 'Kursinhalt%'") == f'3/480/{AID}', 'Priorität, Aufwand und Zuständige/r werden übernommen')
+    ok(sql(f"select assignee_id is null from vt_tasks where project_id={pid} and title='Kurse vermarkten'") == '1', 'Nicht zuweisbare Person blockiert nicht: Aufgabe entsteht ohne Zuständige/n')
+    ok(sql(f"select count(*) from vt_ai_actions where tool='plan_work' and status='done' and result like '%probleme%'") != '0', 'Probleme stehen im Ergebnis für den Bericht')
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': f'PLANWERK ws={w2} user={AID} fremd={fremd}'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    ok(sql(f"select count(*) from vt_projects where workspace_id={w2} and name='Zeit-Kurse'") == '1', 'Gleichnamiges Projekt wird wiederverwendet statt doppelt angelegt')
+    code, r = a.api('GET', f'/chat/channels/{ch["id"]}/messages?limit=10', expect=200)
+    act = [x for x in r['messages'] if x['user_id'] == bot][-1]['ai_actions'][0]
+    a.api('POST', f'/assistant/actions/{act["id"]}/undo', {}, expect=200)
+    ok(sql(f"select count(*) from vt_tasks where project_id={pid} and archived=0") == '6', 'Rückgängig archiviert die Aufgaben der zweiten Ausführung')
+
+    # ---- System-Prompt: Struktur und Inhalt
+    sql('delete from vt_rate_limits')
+    code, m = a.api('POST', f'/chat/channels/{ch["id"]}/messages', {'body': 'KOMMENTAR task=0'}, expect=200)
+    a.api('POST', f'/assistant/jobs/{m["ai_job"]}/run', {}, expect=200)
+    import json as _j
+    sysmsg = ''
+    for l in open('/tmp/vt-fake/ai-tools.log'):
+        try: d = _j.loads(l)
+        except Exception: continue
+        ms = (d.get('body', d) or {}).get('messages') if isinstance(d, dict) else None
+        if ms and ms[0]['role'] == 'system': sysmsg = ms[0]['content']
+    for must in ['ARBEITSWEISE', 'plan_work', 'find_users', 'Benutzer-ID 12', 'HEUTE:', 'KONTEXT (vertrauenswürdig', 'GRENZEN UND SICHERHEIT', 'DATEN', 'GEDÄCHTNIS UND ERINNERUNGEN', 'ohne Zuständige']:
+        ok(must in sysmsg, f'Prompt enthält «{must}»')
+    for mustnot in ['Frage nur nach, wenn', 'Frage nur bei echten Lücken']:
+        ok(mustnot not in sysmsg, f'Prompt enthält den widersprüchlichen Satz «{mustnot}» nicht mehr')
+    ok(len(sysmsg.split('\nHEUTE:')[0]) < 7500, 'Prompt-Regeln bleiben unter 7500 Zeichen')
+
     # ---- Chat mit dem Assistenten löschen
     ok(bob.api('DELETE', '/assistant/channel/messages')[0] in (200, 403), 'Löschen betrifft nur den eigenen Chat')
     bch = bob.api('GET', '/assistant/channel', expect=200)[1]['id']

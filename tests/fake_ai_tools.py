@@ -11,6 +11,12 @@ def one(s, key, d=0):
 
 def plan(user, sysmsg):
     p, t, u, ch = one(user, 'project'), one(user, 'task'), one(user, 'user'), one(user, 'channel')
+    if 'PLANWERK' in user:
+        w = one(user, 'ws'); fremd = one(user, 'fremd')
+        return [[('plan_work', {'workspace_id': w, 'project_name': 'Zeit-Kurse', 'tasks': [
+            {'title': 'Kursinhalt OSI-Layer ausarbeiten', 'description': 'Ziel: Kursunterlagen.', 'priority': 3, 'estimate_minutes': 480, 'assignee_id': u, 'subtasks': ['Layer 1-2', 'Layer 3-4', 'Layer 5-7']},
+            {'title': 'Kurse vermarkten', 'priority': 2, 'assignee_id': fremd},
+            {'title': 'Weitere Kursideen sammeln'}]})]], 'Angelegt.'
     if 'ANLEGEN' in user:
         return [[('create_task', {'project_id': p, 'title': 'Assistent-Aufgabe', 'description': 'Erste Zeile\n\nZweiter Absatz', 'priority': 3, 'due_date': '2026-12-20'}), ('list_tasks', {'project_id': p, 'open': True})]], 'Aufgabe angelegt.'
     if 'AENDERN' in user:

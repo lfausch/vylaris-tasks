@@ -287,6 +287,47 @@ final class AssistantTools
                 return ['result' => ['task_id' => $t['id'], 'title' => $t['title']], 'undo' => ['calls' => [['m' => 'PATCH', 'p' => '/tasks/' . $t['id'], 'b' => ['archived' => true]]]]];
             }];
 
+        $T['plan_work'] = ['kind' => 'write', 'desc' => 'Projekt und mehrere Aufgaben samt Unteraufgaben in EINEM Schritt anlegen. Das ist das Standardwerkzeug, wenn aus einem Auftrag mehrere Aufgaben entstehen («erstelle Aufgaben für Kurse», «plane die Website»). Gib workspace_id und entweder project_id (bestehendes Projekt) oder project_name (ein gleichnamiges Projekt im Workspace wird verwendet, sonst neu angelegt). Je Aufgabe: Titel (Verb + Objekt), Beschreibung mit Ziel und Vorgehen, Priorität, Aufwand, Zuständige/r (nur wenn die Person bekannt ist, sonst weglassen), Fälligkeit nur wenn sinnvoll, Unteraufgaben als Titelliste. Höchstens 15 Aufgaben je Aufruf.',
+            'props' => ['workspace_id' => self::i('Workspace-ID aus dem Kontext'), 'project_id' => self::i('Bestehendes Projekt (ID aus dem Kontext)'), 'project_name' => self::s('Name des Projekts; wird gefunden oder neu angelegt'),
+                'tasks' => ['type' => 'array', 'description' => 'Aufgaben (höchstens 15)', 'items' => ['type' => 'object', 'properties' => [
+                    'title' => self::s('Titel, Verb + Objekt'), 'description' => self::s('Beschreibung: Ziel, Vorgehen, Ergebnis'), 'priority' => self::i('0 keine, 1 niedrig, 2 normal, 3 hoch, 4 dringend'),
+                    'assignee_id' => self::i('Benutzer-ID; weglassen wenn unbekannt'), 'due_date' => self::s('JJJJ-MM-TT'), 'estimate_minutes' => self::i('Geschätzte Minuten'),
+                    'subtasks' => self::arr('Titel der Unteraufgaben (höchstens 8)', 'string')], 'required' => ['title']]]],
+            'required' => ['workspace_id', 'tasks'],
+            'summary' => fn($a) => count((array)($a['tasks'] ?? [])) . ' Aufgaben anlegen in ' . (!empty($a['project_id']) ? self::projectName((int)$a['project_id']) : '«' . mb_substr((string)($a['project_name'] ?? 'neues Projekt'), 0, 60) . '»'),
+            'run' => function ($a) use ($clean) {
+                $wid = (int)$a['workspace_id']; $undo = []; $made = []; $problems = []; $newProject = false;
+                $pid = (int)($a['project_id'] ?? 0);
+                if (!$pid) {
+                    $name = trim((string)($a['project_name'] ?? ''));
+                    if ($name === '') return ['error' => 'project_id oder project_name angeben.'];
+                    $ex = DB::one("SELECT p.id FROM vt_projects p JOIN vt_workspace_members m ON m.workspace_id=p.workspace_id AND m.user_id=? WHERE p.workspace_id=? AND p.status<>'archived' AND LOWER(p.name)=LOWER(?) LIMIT 1", [self::uid(), $wid, $name]);
+                    if ($ex) $pid = (int)$ex['id'];
+                    else { $p = self::api('POST', '/workspaces/' . $wid . '/projects', ['name' => mb_substr($name, 0, 120)]); $pid = (int)$p['id']; $newProject = true; $undo[] = ['m' => 'PATCH', 'p' => '/projects/' . $pid, 'b' => ['status' => 'archived']]; }
+                }
+                foreach (array_slice((array)$a['tasks'], 0, 15) as $t) {
+                    $t = (array)$t; $title = trim((string)($t['title'] ?? ''));
+                    if ($title === '') continue;
+                    $body = array_filter($clean($t), fn($v) => $v !== null);
+                    try {
+                        try { $r = self::api('POST', '/projects/' . $pid . '/tasks', $body); }
+                        catch (HttpError $e) {
+                            if (empty($body['assignee_id'])) throw $e;
+                            $problems[] = '«' . $title . '»: Zuweisung nicht möglich (' . $e->getMessage() . '), ohne Zuständige/n angelegt';
+                            unset($body['assignee_id']); $r = self::api('POST', '/projects/' . $pid . '/tasks', $body);
+                        }
+                    } catch (HttpError $e) { $problems[] = '«' . $title . '»: ' . $e->getMessage(); continue; }
+                    $undo[] = ['m' => 'PATCH', 'p' => '/tasks/' . $r['id'], 'b' => ['archived' => true]];
+                    $subs = 0;
+                    foreach (array_slice((array)($t['subtasks'] ?? []), 0, 8) as $st) {
+                        if (trim((string)$st) === '') continue;
+                        try { $x = self::api('POST', '/projects/' . $pid . '/tasks', ['title' => mb_substr((string)$st, 0, 250), 'parent_id' => (int)$r['id']]); $undo[] = ['m' => 'PATCH', 'p' => '/tasks/' . $x['id'], 'b' => ['archived' => true]]; $subs++; } catch (HttpError $e) { $problems[] = 'Unteraufgabe «' . $st . '»: ' . $e->getMessage(); }
+                    }
+                    $made[] = ['task_id' => (int)$r['id'], 'title' => $r['title'], 'assignee_id' => $body['assignee_id'] ?? null, 'unteraufgaben' => $subs];
+                }
+                return ['result' => ['project_id' => $pid, 'projekt_neu_angelegt' => $newProject, 'angelegt' => $made, 'probleme' => $problems], 'undo' => $undo ? ['calls' => array_reverse($undo)] : null];
+            }];
+
         $T['create_subtasks'] = ['kind' => 'write', 'desc' => 'Mehrere Unteraufgaben (bis 20) unter einer Aufgabe anlegen.', 'props' => ['task_id' => self::i('Übergeordnete Aufgabe'), 'titles' => self::arr('Titel der Unteraufgaben', 'string'), 'assignee_id' => self::i('Optional: gemeinsame zuständige Person'), 'due_date' => self::s('Optional: gemeinsame Fälligkeit')], 'required' => ['task_id', 'titles'],
             'summary' => fn($a) => count((array)$a['titles']) . ' Unteraufgaben anlegen unter ' . self::taskTitle((int)$a['task_id']),
             'run' => function ($a) {
