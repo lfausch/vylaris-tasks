@@ -67,7 +67,7 @@ Der Updater liest das neueste GitHub-Release, zeigt Versionshinweise an und star
 
 ## Releases
 
-Die Version steht im Git-Tag (SemVer, Beta als `vX.Y.Z-beta.N`). Drei manuell gestartete GitHub-Workflows veröffentlichen: Beta-Release (`canary` → `beta`), Stable-Release (`beta` → `main`) und Beta-Bypass (`canary` → `main`). Sie übernehmen den Stand per Fast-Forward, bauen das Installationspaket und überschreiben nie Tags oder Releases. Der Updater sieht nur Stable-Releases. Beschreibung: `docs/07-release-system.md`.
+Die Version steht im Git-Tag (SemVer, Beta als `vX.Y.Z-beta.N`). Drei manuell gestartete GitHub-Workflows veröffentlichen: Beta-Release (`canary` → `beta`), Stable-Release (`beta` → `main`) und Beta-Bypass (`canary` → `main`). Sie übernehmen den Stand per Fast-Forward, bauen das Installationspaket und überschreiben nie Tags oder Releases. Der Updater bietet standardmässig nur Stable-Releases an; auf der Update-Seite lässt sich der Kanal «Beta» wählen. Beschreibung: `docs/07-release-system.md`.
 
 ## Umsetzungsplan (erledigt)
 

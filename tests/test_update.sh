@@ -70,6 +70,25 @@ ok((int)DB::val('SELECT COUNT(*) FROM vt_users') === $users, 'Benutzerdaten erha
 ok(is_file(APP_ROOT . '/storage/backups/' . $r['backup']) && is_file(APP_ROOT . '/storage/backups/' . $r['db_dump']), 'Code- und DB-Sicherung angelegt');
 ok(!is_file(APP_ROOT . '/storage/maintenance.flag'), 'Wartungsmodus beendet');
 
+// Update-Kanäle: Auswahl des neuesten Releases ohne Netzwerk
+$rel = fn($tag, $pre = false, $draft = false) => ['tag_name' => $tag, 'prerelease' => $pre, 'draft' => $draft];
+$list = [$rel('v1.0.12'), $rel('v1.1.0-beta.2', true), $rel('v1.1.0-beta.10', true), $rel('v1.1.0', false, true), $rel('v1.0.9'), $rel('nightly', true), $rel('v1.2.0-rc.1', true)];
+ok(Updater::pick($list, 'stable')['tag_name'] === 'v1.0.12', 'Stable wählt die neueste reguläre Version, keine Beta, keinen Entwurf');
+ok(Updater::pick($list, 'beta')['tag_name'] === 'v1.1.0-beta.10', 'Beta wählt die neueste Vorabversion (beta.10 vor beta.2), ignoriert Entwurf und fremde Tags');
+$list[] = $rel('v1.1.0');
+ok(Updater::pick($list, 'beta')['tag_name'] === 'v1.1.0', 'Eine Stable-Version ist neuer als ihre Betas');
+ok(Updater::pick($list, 'stable')['tag_name'] === 'v1.1.0', 'Stable wählt nach der Veröffentlichung die neue Version');
+ok(Updater::pick([], 'beta') === null && Updater::pick([$rel('v2.0.0-beta.1', true)], 'stable') === null, 'Ohne passendes Release: null');
+ok(version_compare('1.1.0-beta.1', '1.0.11', '>') && version_compare('1.1.0', '1.1.0-beta.3', '>'), 'Versionsvergleich Beta/Stable');
+DB::q("DELETE FROM vt_settings WHERE `key`='update_channel'"); Config::set('update_channel', null);
+ok(Updater::channel() === 'stable', 'Standardkanal ist stable');
+file_put_contents(APP_ROOT . '/storage/cache/update-check-stable.json', '{}');
+Updater::setChannel('beta');
+ok(Updater::channel() === 'beta' && !is_file(APP_ROOT . '/storage/cache/update-check-stable.json'), 'Kanal beta gespeichert, Zwischenspeicher geleert');
+ok(tryit(fn() => Updater::setChannel('canary')) !== null && Updater::channel() === 'beta', 'Unbekannter Kanal wird abgelehnt');
+Config::set('update_channel', 'unfug'); ok(Updater::channel() === 'stable', 'Ungültiger gespeicherter Kanal fällt auf stable zurück');
+Updater::setChannel('stable');
+
 // Manuelles Zurücksetzen auf die letzte Sicherung
 $file = Updater::rollbackLatest(); ok(str_starts_with($file, 'code-1.0.0-'), 'Rollback auf Sicherung 1.0.0: ' . $file);
 ok(trim(file_get_contents(APP_ROOT . '/VERSION')) === '1.0.0', 'Rollback stellt Code wieder her');

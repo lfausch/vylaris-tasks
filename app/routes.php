@@ -192,6 +192,7 @@ return function (Router $r): void {
     $r->patch("$a/admin/users/{id}", [AdminController::class, 'userUpdate']);
     $r->post("$a/admin/cron-secret", [AdminController::class, 'cronRotate']);
     $r->get("$a/admin/update/check", [AdminController::class, 'updateCheck']);
+    $r->post("$a/admin/update/channel", [AdminController::class, 'updateChannel']);
     $r->post("$a/admin/update/run", [AdminController::class, 'updateRun']);
     $r->post("$a/admin/update/rollback", [AdminController::class, 'updateRollback']);
 };

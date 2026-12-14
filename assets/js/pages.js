@@ -278,6 +278,7 @@
       async rotateCron() { if (!(await VT.confirm(VT.t('rotate_secret') + '?', VT.t('rotate_hint'), VT.t('rotate'), false))) return; this.adm.cron = await VT.post('/admin/cron-secret'); },
       async userSet(u, ch) { await VT.patch('/admin/users/' + u.id, ch); Object.assign(u, ch); },
       async checkUpdate(force) { this.busy = true; try { this.upd = await VT.get('/admin/update/check' + (force ? '?force=1' : '')); } catch (e) { /* Hinweis */ } finally { this.busy = false; } },
+      async setChannel(c) { this.busy = true; try { this.upd = await VT.post('/admin/update/channel', { channel: c }); VT.toast(VT.t('channel_changed')); } catch (e) { await this.checkUpdate(false); } finally { this.busy = false; } },
       async runUpdate() { if (!(await VT.confirm(VT.t('start_update') + '?', VT.t('update_confirm'), VT.t('start_update'), false))) return; this.busy = true; try { const r = await VT.post('/admin/update/run', {}); VT.toast(VT.t('update_done') + ' ' + (r.version || '')); setTimeout(() => location.reload(), 1500); } catch (e) { this.busy = false; } },
       async rollback() { if (!(await VT.confirm(VT.t('rollback') + '?', VT.t('rollback_hint'), VT.t('rollback')))) return; this.busy = true; try { await VT.post('/admin/update/rollback', {}); VT.toast(VT.t('rollback_done')); setTimeout(() => location.reload(), 1500); } catch (e) { this.busy = false; } },
     }));

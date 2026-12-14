@@ -11,6 +11,7 @@ return [
     'err.admin_only' => 'Diese Einstellung ist nur für Administratoren verfügbar.',
     'err.unauthenticated' => 'Bitte melde dich an.',
     'err.csrf' => 'Die Sitzung ist abgelaufen. Bitte lade die Seite neu.',
+    'err.update_channel' => 'Unbekannter Update-Kanal. Erlaubt sind «stable» und «beta».',
     'err.rate' => 'Zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.',
     'err.server' => 'Es ist ein unerwarteter Fehler aufgetreten. Bitte versuche es später erneut.',
     'err.maintenance' => 'Die Anwendung wird gerade aktualisiert. Bitte versuche es in wenigen Minuten erneut.',

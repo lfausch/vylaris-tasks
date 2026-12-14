@@ -207,6 +207,18 @@ final class AdminController
         return Updater::check((bool)$r->input('force')) + ['backups' => Updater::backups()];
     }
 
+    public static function updateChannel(Request $r): array
+    {
+        self::admin();
+        $c = (string)$r->input('channel');
+        if (!in_array($c, Updater::CHANNELS, true)) throw new HttpError(422, t('err.update_channel'), 'invalid_channel');
+        if ($c !== Updater::channel()) {
+            Updater::setChannel($c);
+            Security::audit('update.channel', $c);
+        }
+        return Updater::check(true) + ['backups' => Updater::backups()];
+    }
+
     public static function updateRun(Request $r): array
     {
         self::admin();

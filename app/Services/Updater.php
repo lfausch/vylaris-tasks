@@ -20,6 +20,41 @@ final class Updater
     private const REPLACE_DIRS = ['app', 'assets', 'database', 'docs'];
     private const REPLACE_FILES = ['index.php', 'VERSION', '.htaccess', 'README.md', 'LICENSE', 'CHANGELOG.md'];
 
+    /** Update-Kanäle: stable = nur reguläre Releases, beta = zusätzlich Vorabversionen (vX.Y.Z-beta.N). */
+    public const CHANNELS = ['stable', 'beta'];
+
+    public static function channel(): string
+    {
+        $c = (string)Config::setting('update_channel', 'stable');
+        return in_array($c, self::CHANNELS, true) ? $c : 'stable';
+    }
+
+    public static function setChannel(string $channel): void
+    {
+        if (!in_array($channel, self::CHANNELS, true)) throw new \InvalidArgumentException('Unbekannter Kanal');
+        Config::set('update_channel', $channel);
+        foreach (glob(APP_ROOT . '/storage/cache/update-check*.json') ?: [] as $f) @unlink($f);
+    }
+
+    /**
+     * Wählt aus einer Release-Liste der GitHub-API das neueste Release des Kanals.
+     * Entwürfe werden nie genommen. Stable: nur vX.Y.Z ohne Vorabzusatz. Beta: zusätzlich vX.Y.Z-beta.N
+     * (eine Stable-Version ist neuer als ihre eigenen Betas).
+     */
+    public static function pick(array $releases, string $channel): ?array
+    {
+        $re = $channel === 'beta' ? '/^v?\d+\.\d+\.\d+(-beta\.\d+)?$/' : '/^v?\d+\.\d+\.\d+$/';
+        $best = null;
+        foreach ($releases as $r) {
+            if (!is_array($r) || !empty($r['draft']) || empty($r['tag_name'])) continue;
+            $tag = (string)$r['tag_name'];
+            if (!preg_match($re, $tag)) continue;
+            if ($channel !== 'beta' && !empty($r['prerelease'])) continue;
+            if ($best === null || version_compare(self::normalize($tag), self::normalize((string)$best['tag_name']), '>')) $best = $r;
+        }
+        return $best;
+    }
+
     public static function repo(): string
     {
         $r = (string)Config::get('update_repo', self::REPO);
@@ -59,32 +94,40 @@ final class Updater
 
     public static function check(bool $force = false): array
     {
-        $cacheFile = APP_ROOT . '/storage/cache/update-check.json';
+        $channel = self::channel();
+        $cacheFile = APP_ROOT . "/storage/cache/update-check-$channel.json";
         $current = Config::version();
         if (!$force && is_file($cacheFile) && filemtime($cacheFile) > time() - 3600) {
             $c = json_decode((string)file_get_contents($cacheFile), true);
-            if (is_array($c)) return ['current' => $current, 'available' => version_compare($c['latest'], $current, '>')] + $c;
+            if (is_array($c)) return ['current' => $current, 'channel' => $channel, 'available' => version_compare($c['latest'], $current, '>')] + $c;
         }
-        $info = ['latest' => $current, 'notes' => '', 'published_at' => null, 'url' => null, 'asset_url' => null, 'sha_url' => null, 'name' => null];
+        $info = ['latest' => $current, 'notes' => '', 'published_at' => null, 'url' => null, 'asset_url' => null, 'sha_url' => null, 'name' => null, 'prerelease' => false];
         try {
-            $j = json_decode((string)self::http('https://api.github.com/repos/' . self::repo() . '/releases/latest'), true);
+            $api = 'https://api.github.com/repos/' . self::repo();
+            if ($channel === 'beta') {
+                $list = json_decode((string)self::http("$api/releases?per_page=30"), true);
+                $j = is_array($list) ? self::pick($list, 'beta') : null;
+            } else {
+                $j = json_decode((string)self::http("$api/releases/latest"), true);
+            }
             if (is_array($j) && !empty($j['tag_name'])) {
                 $info['latest'] = self::normalize((string)$j['tag_name']);
                 $info['notes'] = mb_substr((string)($j['body'] ?? ''), 0, 6000);
                 $info['published_at'] = $j['published_at'] ?? null;
                 $info['url'] = $j['html_url'] ?? null;
                 $info['name'] = $j['name'] ?? $j['tag_name'];
+                $info['prerelease'] = !empty($j['prerelease']);
                 foreach ((array)($j['assets'] ?? []) as $a) {
-                    if (preg_match('/^vylaris-tasks-[0-9.]+\.zip$/', (string)$a['name'])) $info['asset_url'] = $a['browser_download_url'];
-                    if (preg_match('/^vylaris-tasks-[0-9.]+\.zip\.sha256$/', (string)$a['name'])) $info['sha_url'] = $a['browser_download_url'];
+                    if (preg_match('/^vylaris-tasks-[0-9.]+(-beta\.[0-9]+)?\.zip$/', (string)$a['name'])) $info['asset_url'] = $a['browser_download_url'];
+                    if (preg_match('/^vylaris-tasks-[0-9.]+(-beta\.[0-9]+)?\.zip\.sha256$/', (string)$a['name'])) $info['sha_url'] = $a['browser_download_url'];
                 }
                 if (!$info['asset_url'] && !empty($j['zipball_url'])) $info['asset_url'] = $j['zipball_url'];
             }
             @file_put_contents($cacheFile, json_encode($info));
         } catch (\Throwable $e) {
-            return ['current' => $current, 'available' => false, 'error' => $e->getMessage()] + $info;
+            return ['current' => $current, 'channel' => $channel, 'available' => false, 'error' => $e->getMessage()] + $info;
         }
-        return ['current' => $current, 'available' => version_compare($info['latest'], $current, '>')] + $info;
+        return ['current' => $current, 'channel' => $channel, 'available' => version_compare($info['latest'], $current, '>')] + $info;
     }
 
     public static function backups(): array

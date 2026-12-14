@@ -131,7 +131,7 @@ Drei Branches: `canary` (Entwicklung), `beta` (veröffentlichte Beta-Stände), `
 | Stable-Release | `beta` → `main` | Release `vX.Y.Z` |
 | Beta-Bypass | `canary` → `main` (Beta wird übersprungen, Bestätigung und Begründung nötig) | Release `vX.Y.Z` |
 
-Die Übernahme erfolgt per Fast-Forward ohne zusätzliche Commits, die Version steht im Tag, Tags und Releases werden nie überschrieben. Vor jedem Release läuft eine Qualitätsprüfung, danach wird das Paket `vylaris-tasks-X.Y.Z.zip` samt `.sha256` gebaut. Mit der Option «Trockenlauf» wird alles geprüft, aber nichts veröffentlicht. Beta-Versionen erscheinen im Updater bestehender Installationen nicht. Aus der Konsole: `build/release-dispatch.sh beta|stable|bypass` (siehe `CLAUDE.md`). Vollständige Beschreibung, Versionsschema und GitHub-Einstellungen: `docs/07-release-system.md`.
+Die Übernahme erfolgt per Fast-Forward ohne zusätzliche Commits, die Version steht im Tag, Tags und Releases werden nie überschrieben. Vor jedem Release läuft eine Qualitätsprüfung, danach wird das Paket `vylaris-tasks-X.Y.Z.zip` samt `.sha256` gebaut. Mit der Option «Trockenlauf» wird alles geprüft, aber nichts veröffentlicht. Beta-Versionen bietet der Updater nur an, wenn ein Administrator auf der Update-Seite den Kanal «Beta» gewählt hat. Aus der Konsole: `build/release-dispatch.sh beta|stable|bypass` (siehe `CLAUDE.md`). Vollständige Beschreibung, Versionsschema und GitHub-Einstellungen: `docs/07-release-system.md`.
 
 Lokal bauen: `build/package.sh dist`
 
@@ -146,7 +146,7 @@ Lokal bauen: `build/package.sh dist`
 | `tests/test_core.py` | Anmeldung, Aufgabenlogik, Rechte, Chat, API-Schlüssel |
 | `tests/test_ops.py` | Cron, Sperren, Uploads, Branding |
 | `tests/test_ai.py` | IMAP und KI gegen Fake-Server (`tests/fake_servers.py`) |
-| `tests/test_update.sh` | Updater: Erfolg, Rollback, Zip-Slip |
+| `tests/test_update.sh`, `tests/ui_update.py` | Updater: Erfolg, Rollback, Zip-Slip, Kanalwahl Stable/Beta |
 | `tests/test_setup.sh` | Installer komplett auf frischer Datenbank |
 | `tests/test_assistant.py` | KI-Assistent: Werkzeuge, Rechte, Bestätigung, Rückgängig, E-Mail-Schutz, Erwähnung (`tests/fake_ai_tools.py`) |
 | `tests/test_team.py` | Auslastung, Verteil-Vorschläge, Sammelzuweisung |

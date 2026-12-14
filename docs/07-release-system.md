@@ -74,7 +74,7 @@ Beta-Nummer: höchste vorhandene `-beta.N` dieser Basis plus 1. Stable: die Basi
 - Die Version muss grösser als die letzte Stable-Version sein.
 - Unvollständiger Lauf (z. B. Netzwerkfehler nach dem Push): Tag und Branch sind gesetzt, das Release ist noch ein Entwurf. Erneut ausführen setzt den Lauf fort und veröffentlicht, ohne Duplikat. Scheitert der Push selbst, wird der angelegte Entwurf wieder gelöscht und nichts bleibt zurück.
 
-**Updater:** Er liest `releases/latest`; GitHub schliesst Pre-Releases und Entwürfe dort aus. Beta-Versionen werden bestehenden Installationen daher nie angeboten.
+**Updater und Kanäle:** Auf der Update-Seite (Einstellungen, Updates) wählen Administratoren den Kanal. «Stable» (Standard) liest `releases/latest`; GitHub schliesst Pre-Releases und Entwürfe dort aus. «Beta» liest die letzten 30 Releases und nimmt die neueste Version, auch eine Vorabversion `vX.Y.Z-beta.N` (eine Stable-Version ist neuer als ihre Betas). Entwürfe werden nie angeboten. Ein Wechsel von Beta zurück auf Stable installiert nichts Älteres: Ein Update erscheint erst, wenn es eine neuere Stable-Version gibt. Der Kanal steht in der Einstellung `update_channel`; `canary` ist kein Update-Kanal, weil dafür keine Releases entstehen.
 
 ## Erforderliche GitHub-Einstellungen
 
