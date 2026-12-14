@@ -67,7 +67,7 @@ Der Updater liest das neueste GitHub-Release, zeigt Versionshinweise an und star
 
 ## Releases
 
-`VERSION` im Wurzelverzeichnis enthält die SemVer-Version. Der GitHub-Workflow `release.yml` (manuell auslösbar) erhöht die Version, committet, setzt den Tag `vX.Y.Z`, baut das Installationspaket und veröffentlicht das Release. Bereits vorhandene Versionen werden nie überschrieben.
+Die Version steht im Git-Tag (SemVer, Beta als `vX.Y.Z-beta.N`). Drei manuell gestartete GitHub-Workflows veröffentlichen: Beta-Release (`canary` → `beta`), Stable-Release (`beta` → `main`) und Beta-Bypass (`canary` → `main`). Sie übernehmen den Stand per Fast-Forward, bauen das Installationspaket und überschreiben nie Tags oder Releases. Der Updater sieht nur Stable-Releases. Beschreibung: `docs/07-release-system.md`.
 
 ## Umsetzungsplan (erledigt)
 

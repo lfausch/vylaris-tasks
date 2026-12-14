@@ -1,0 +1,178 @@
+name: Stable-Release
+run-name: "Stable-Release ${{ inputs.dry_run && '(Trockenlauf) ' || '' }}${{ inputs.version }}"
+
+# Stable-Release: übernimmt den bereits als Beta veröffentlichten Stand von `beta` per Fast-Forward nach `main`, setzt den Tag vX.Y.Z und veröffentlicht ein reguläres Release.
+# Ausschliesslich manueller Start: Actions -> Stable-Release -> Run workflow. Kein Trigger durch Push, Tag oder andere Workflows.
+# Beschreibung des Gesamtsystems: docs/07-release-system.md
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versionsnummer X.Y.Z ohne «v» (optional). Leer = automatisch ermitteln (siehe docs/07-release-system.md)"
+        type: string
+        required: false
+      source_sha:
+        description: "Quellcommit festnageln (optional). Der Lauf bricht ab, wenn der Quellbranch nicht mehr genau auf diesem Commit steht"
+        type: string
+        required: false
+      dry_run:
+        description: "Trockenlauf: alles prüfen und das Paket bauen, aber keinen Branch, Tag oder Release verändern"
+        type: boolean
+        default: false
+
+# Standard: keine Rechte. Jeder Job fordert nur an, was er braucht.
+permissions: {}
+
+# Alle drei Release-Workflows teilen sich eine Warteschlange, damit nie zwei Releases gleichzeitig Branches oder Tags bewegen.
+concurrency:
+  group: vylaris-release
+  cancel-in-progress: false
+
+env:
+  MODE: stable
+
+jobs:
+  plan:
+    name: Planen und prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      source_branch: ${{ steps.plan.outputs.source_branch }}
+      target_branch: ${{ steps.plan.outputs.target_branch }}
+      source_sha: ${{ steps.plan.outputs.source_sha }}
+      base_version: ${{ steps.plan.outputs.base_version }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      title: ${{ steps.plan.outputs.title }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      release_type: ${{ steps.plan.outputs.release_type }}
+      previous_ref: ${{ steps.plan.outputs.previous_ref }}
+    steps:
+      - name: Startbranch prüfen
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$DRY_RUN" != "true" ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::Ein echter Release darf nur aus dem Standardbranch ($DEFAULT_BRANCH) gestartet werden, gestartet wurde aus $REF_NAME. Nur der Trockenlauf ist von anderen Branches aus erlaubt."
+            exit 1
+          fi
+
+      - name: Quellcode laden (voller Verlauf, alle Tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Quelle, Version und Vorbedingungen ermitteln
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SOURCE_SHA: ${{ inputs.source_sha }}
+        run: bash .github/scripts/release.sh plan "$MODE"
+
+  build:
+    name: Prüfen und Paket bauen
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Release-Skripte laden
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Quellcommit laden
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.source_sha }}
+          path: src
+          persist-credentials: false
+
+      - name: PHP und Node einrichten
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_mysql, curl, zip, sodium, dom, fileinfo
+
+      - name: Qualitätsprüfung
+        run: bash .github/scripts/quality.sh src
+
+      - name: Installationspaket bauen
+        env:
+          PACKAGE_VERSION: ${{ needs.plan.outputs.version }}
+        run: src/build/package.sh dist
+
+      - name: Paket prüfen
+        env:
+          V: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c "vylaris-tasks-$V.zip.sha256"
+          unzip -Z1 "vylaris-tasks-$V.zip" | grep -qx "index.php"
+          unzip -Z1 "vylaris-tasks-$V.zip" | grep -qx "VERSION"
+          if unzip -Z1 "vylaris-tasks-$V.zip" | grep -E '^(tests/|build/|\.github/|storage/config\.php)'; then
+            echo "::error::Das Paket enthält Dateien, die nicht hineingehören"; exit 1
+          fi
+          unzip -p "vylaris-tasks-$V.zip" VERSION | grep -qx "$V"
+
+      - name: Paket für die Veröffentlichung bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-paket
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.dry_run && 7 || 1 }}
+
+  publish:
+    name: ${{ inputs.dry_run && 'Trockenlauf (keine Veröffentlichung)' || 'Veröffentlichen' }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Quellcode laden
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # RELEASE_TOKEN ist optional und nur nötig, wenn Branch-Schutz Pushes mit GITHUB_TOKEN verhindert (docs/07-release-system.md)
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+
+      - name: Paket laden
+        uses: actions/download-artifact@v4
+        with:
+          name: release-paket
+          path: dist
+
+      - name: Release-Notes erzeugen
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          BASE_VERSION: ${{ needs.plan.outputs.base_version }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          SOURCE_BRANCH: ${{ needs.plan.outputs.source_branch }}
+          TARGET_BRANCH: ${{ needs.plan.outputs.target_branch }}
+          PREVIOUS_REF: ${{ needs.plan.outputs.previous_ref }}
+          RELEASE_TYPE: ${{ needs.plan.outputs.release_type }}
+        run: bash .github/scripts/release.sh notes "$MODE"
+
+      - name: Branch und Tag setzen, Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SOURCE_SHA: ${{ needs.plan.outputs.source_sha }}
+          SOURCE_BRANCH: ${{ needs.plan.outputs.source_branch }}
+          TARGET_BRANCH: ${{ needs.plan.outputs.target_branch }}
+          TITLE: ${{ needs.plan.outputs.title }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: bash .github/scripts/release.sh publish "$MODE"

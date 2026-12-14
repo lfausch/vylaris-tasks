@@ -123,13 +123,15 @@ curl -H "Authorization: Bearer vt_IHR_SCHLUESSEL" https://ihre-domain/api/v1/tas
 
 ## Releases (Maintainer)
 
-Der Stand steht in der Datei `VERSION` (SemVer; zweite Stelle für grosse, letzte Stelle für kleine Änderungen). Veröffentlichen:
+Drei Branches: `canary` (Entwicklung), `beta` (veröffentlichte Beta-Stände), `main` (Stable). Es gibt drei Workflows, alle nur von Hand startbar (**Actions → Workflow wählen → Run workflow**):
 
-1. GitHub, **Actions → Release → Run workflow**
-2. Art der Änderung wählen (`patch`, `minor`, `major`, oder `as-is`, um die aktuelle Version unverändert zu veröffentlichen), optional Versionshinweise eintragen. Ohne Eingabe wird der passende Abschnitt aus `CHANGELOG.md` oder eine Liste der Commits verwendet.
-3. Der Workflow berechnet die Version, baut `vylaris-tasks-X.Y.Z.zip` samt `.sha256`, prüft das Paket, committet `VERSION`, setzt den Tag `vX.Y.Z` und veröffentlicht das Release mit beiden Dateien.
+| Workflow | Weg | Ergebnis |
+| --- | --- | --- |
+| Beta-Release | `canary` → `beta` | Pre-Release `vX.Y.Z-beta.N` |
+| Stable-Release | `beta` → `main` | Release `vX.Y.Z` |
+| Beta-Bypass | `canary` → `main` (Beta wird übersprungen, Bestätigung und Begründung nötig) | Release `vX.Y.Z` |
 
-Bereits vorhandene Tags oder Releases werden nie überschrieben, der Lauf bricht dann ab. Mit der Option «Trockenlauf» entsteht nur das Paket als Artefakt.
+Die Übernahme erfolgt per Fast-Forward ohne zusätzliche Commits, die Version steht im Tag, Tags und Releases werden nie überschrieben. Vor jedem Release läuft eine Qualitätsprüfung, danach wird das Paket `vylaris-tasks-X.Y.Z.zip` samt `.sha256` gebaut. Mit der Option «Trockenlauf» wird alles geprüft, aber nichts veröffentlicht. Beta-Versionen erscheinen im Updater bestehender Installationen nicht. Aus der Konsole: `build/release-dispatch.sh beta|stable|bypass` (siehe `CLAUDE.md`). Vollständige Beschreibung, Versionsschema und GitHub-Einstellungen: `docs/07-release-system.md`.
 
 Lokal bauen: `build/package.sh dist`
 
@@ -155,6 +157,7 @@ Lokal bauen: `build/package.sh dist`
 | `tests/ui_smoke.py`, `tests/ui_flow.py`, `tests/ui_dialogs.py`, `tests/ui_team.py`, `tests/ui_assistant.py` | Alle Seiten und Bedienung im Browser |
 | `bash tests/env_up.sh` | Startet Datenbank, Entwicklungsserver und Mail-Senke |
 | `php tests/test_docs.php` | API-Dokumentation vollständig |
+| `bash tests/test_release.sh` | Release-Logik gegen lokales Testrepo (Fast-Forward, Tags, Duplikate, Bypass, Starter-Skript) |
 
 ## Fehlersuche
 
