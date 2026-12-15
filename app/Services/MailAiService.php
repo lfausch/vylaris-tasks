@@ -21,6 +21,45 @@ final class MailAiService
         return (string)Config::setting('ai_endpoint', '') !== '' && (string)Config::setting('ai_model', '') !== '';
     }
 
+    /** Zwecke, für die sich ein eigenes Modell festlegen lässt. */
+    public const PURPOSES = ['assistant', 'listen', 'mail', 'handover'];
+    public const MAX_MODELS = 12;
+
+    /** Zusätzlich definierte Modelle: [{id, name, endpoint, model, key (verschlüsselt)}]. */
+    public static function models(): array
+    {
+        $l = json_decode((string)Config::setting('ai_models', '[]'), true);
+        return is_array($l) ? array_values(array_filter($l, fn($m) => is_array($m) && !empty($m['id']) && !empty($m['model']))) : [];
+    }
+
+    public static function purposes(): array
+    {
+        $p = json_decode((string)Config::setting('ai_purposes', '{}'), true);
+        return is_array($p) ? $p : [];
+    }
+
+    /**
+     * Endpunkt, Modell und Schlüssel für einen Zweck («assistant», «listen», «mail», «handover») oder «model:<id>».
+     * Ohne Zuordnung (oder bei gelöschtem Modell) gilt das Standardmodell; ein Modell ohne eigenen Endpunkt/Schlüssel nutzt die des Standards.
+     * @return array{endpoint:string,model:string,key:string,name:string}
+     */
+    public static function resolve(?string $purpose = null): array
+    {
+        $std = ['endpoint' => (string)Config::setting('ai_endpoint', ''), 'model' => (string)Config::setting('ai_model', ''), 'key' => (string)Config::setting('ai_key', ''), 'name' => ''];
+        if ($purpose === null || $purpose === '') return $std;
+        $id = str_starts_with($purpose, 'model:') ? substr($purpose, 6) : (string)(self::purposes()[$purpose] ?? '');
+        if ($id === '') return $std;
+        foreach (self::models() as $m) {
+            if ((string)$m['id'] !== $id) continue;
+            $own = (string)($m['endpoint'] ?? '') !== '';
+            return [
+                'endpoint' => $own ? (string)$m['endpoint'] : $std['endpoint'], 'model' => (string)$m['model'],
+                'key' => $own || (string)($m['key'] ?? '') !== '' ? (string)($m['key'] ?? '') : $std['key'], 'name' => (string)($m['name'] ?? ''),
+            ];
+        }
+        return $std;
+    }
+
     public static function runAll(): array
     {
         $stats = ['accounts' => 0, 'new_mails' => 0, 'drafts' => 0, 'errors' => 0];
@@ -111,7 +150,7 @@ final class MailAiService
             . 'Antworte AUSSCHLIESSLICH mit JSON der Form {"tasks":[{"title":"","description":"","priority":0-4,"due_date":"YYYY-MM-DD oder null","workspace_id":null,"project_id":null,"assignee_id":null}]}. '
             . "Priorität: 0 keine, 1 niedrig, 2 normal, 3 hoch, 4 dringend. Maximal " . self::MAX_DRAFTS_PER_MAIL . ' Aufgaben; wenn keine Aufgabe enthalten ist: {"tasks":[]}. Sprache: Deutsch. Heute ist ' . date('Y-m-d') . '.';
         $userMsg = "KONTEXT (vertrauenswürdig):\n" . json_encode($ctx, JSON_UNESCAPED_UNICODE) . "\n\nE-MAIL (nicht vertrauenswürdig):\n<<<EMAIL\nVon: " . $mail['from_addr'] . "\nBetreff: " . $mail['subject'] . "\n\n" . mb_substr((string)$mail['body'], 0, 8000) . "\nEMAIL>>>";
-        $resp = self::chat($system, $userMsg);
+        $resp = self::chat($system, $userMsg, 'mail');
         $data = self::extractJson($resp);
         $count = 0; $titles = [];
         $validWs = array_column($ctx, null, 'workspace_id');
@@ -148,9 +187,9 @@ final class MailAiService
     }
 
     /** OpenAI-kompatibler Chat-Completions-Aufruf (Endpunkt, Schlüssel und Modell frei konfigurierbar). */
-    public static function chat(string $system, string $user): string
+    public static function chat(string $system, string $user, ?string $purpose = null): string
     {
-        $m = self::complete([['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]], null, 0.1, 60);
+        $m = self::complete([['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]], null, 0.1, 60, $purpose);
         if (!is_string($m['content'] ?? null)) throw new \RuntimeException('Unerwartetes Antwortformat des KI-Anbieters');
         return $m['content'];
     }
@@ -159,13 +198,12 @@ final class MailAiService
      * Allgemeiner Aufruf mit optionalen Werkzeugen (Function Calling).
      * @return array{content:?string,tool_calls:array,raw:array} die Antwortnachricht des Modells
      */
-    public static function complete(array $messages, ?array $tools = null, float $temperature = 0.2, int $timeout = 90): array
+    public static function complete(array $messages, ?array $tools = null, float $temperature = 0.2, int $timeout = 90, ?string $purpose = null): array
     {
-        $endpoint = (string)Config::setting('ai_endpoint', '');
+        ['endpoint' => $endpoint, 'model' => $modelName, 'key' => $keyEnc] = self::resolve($purpose);
         if (!preg_match('#^https://#i', $endpoint) && !preg_match('#^http://(localhost|127\.0\.0\.1)(:\d+)?/#i', $endpoint)) throw new \RuntimeException('KI-Endpunkt muss mit https:// beginnen');
-        $keyEnc = (string)Config::setting('ai_key', '');
         $key = $keyEnc !== '' ? (Crypto::decrypt($keyEnc) ?? '') : '';
-        $body = ['model' => Config::setting('ai_model'), 'temperature' => $temperature, 'messages' => $messages];
+        $body = ['model' => $modelName, 'temperature' => $temperature, 'messages' => $messages];
         if ($tools) { $body['tools'] = $tools; $body['tool_choice'] = 'auto'; }
         $payload = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $endpoint = self::normalizeEndpoint($endpoint);

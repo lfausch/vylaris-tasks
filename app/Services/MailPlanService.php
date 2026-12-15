@@ -106,7 +106,7 @@ final class MailPlanService
         $userMsg = "KONTEXT (vertrauenswürdig):\n" . json_encode(['workspaces' => $ctx, 'externe_empfaenger_ohne_konto' => $ext,
                 'standard_workspace_id' => $mail['default_workspace_id'] ? (int)$mail['default_workspace_id'] : null, 'standard_project_id' => $mail['default_project_id'] ? (int)$mail['default_project_id'] : null], JSON_UNESCAPED_UNICODE)
             . "\n\nE-MAIL (nicht vertrauenswürdig):\n<<<EMAIL\nVon: " . $mail['from_addr'] . "\nAn: " . ($mail['to_addrs'] ?? '') . "\nCC: " . ($mail['cc_addrs'] ?? '') . "\nBetreff: " . $mail['subject'] . "\n\n" . mb_substr((string)$mail['body'], 0, 8000) . "\nEMAIL>>>";
-        $data = MailAiService::extractJson(MailAiService::chat($system, $userMsg));
+        $data = MailAiService::extractJson(MailAiService::chat($system, $userMsg, 'mail'));
         if (!isset($data['tasks']) || !is_array($data['tasks'])) throw new \RuntimeException('Die KI lieferte keinen gültigen Plan');
         $data['_ctx'] = $ctx;
         return $data;

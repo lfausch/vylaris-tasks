@@ -24,7 +24,9 @@ final class AdminController
                 'host' => Config::setting('smtp_host', ''), 'port' => (int)Config::setting('smtp_port', '587'), 'enc' => Config::setting('smtp_enc', 'tls'), 'user' => Config::setting('smtp_user', ''),
                 'has_pass' => (string)Config::setting('smtp_pass', '') !== '', 'from' => Config::setting('smtp_from', ''), 'from_name' => Config::setting('smtp_from_name', ''),
             ],
-            'ai' => ['enabled' => Config::setting('ai_enabled', '0') === '1', 'endpoint' => Config::setting('ai_endpoint', ''), 'model' => Config::setting('ai_model', ''), 'has_key' => (string)Config::setting('ai_key', '') !== ''],
+            'ai' => ['enabled' => Config::setting('ai_enabled', '0') === '1', 'endpoint' => Config::setting('ai_endpoint', ''), 'model' => Config::setting('ai_model', ''), 'has_key' => (string)Config::setting('ai_key', '') !== '',
+                'models' => array_map(fn($m) => ['id' => (string)$m['id'], 'name' => (string)($m['name'] ?? ''), 'endpoint' => (string)($m['endpoint'] ?? ''), 'model' => (string)$m['model'], 'has_key' => (string)($m['key'] ?? '') !== ''], MailAiService::models()),
+                'purposes' => array_merge(array_fill_keys(MailAiService::PURPOSES, ''), array_intersect_key(MailAiService::purposes(), array_flip(MailAiService::PURPOSES)))],
             'assistant' => ['enabled' => Config::setting('assistant_enabled', '1') === '1', 'listen' => AssistantService::listening(), 'name' => AssistantService::name(), 'gender' => AssistantService::gender(), 'mode' => AssistantService::mode(), 'instructions' => (string)Config::setting('assistant_instructions', ''), 'ready' => AssistantService::enabled()],
             'system' => ['lazy_cron' => Config::setting('lazy_cron', '1') === '1', 'version' => Config::version(), 'php' => PHP_VERSION, 'base_url' => abs_url(''), 'repo' => Updater::repo()],
             'cron' => ['secret_set' => Config::cronSecret() !== '', 'base' => $cron . '/', 'secret' => Config::cronSecret(), 'jobs' => CronService::status()],
@@ -79,6 +81,34 @@ final class AdminController
             }
             if (isset($a['model'])) $kv['ai_model'] = mb_substr(trim((string)$a['model']), 0, 120);
             if (!empty($a['key'])) $kv['ai_key'] = Crypto::encrypt((string)$a['key']);
+            if (isset($a['models']) && is_array($a['models'])) {
+                $old = [];
+                foreach (MailAiService::models() as $m) $old[(string)$m['id']] = $m;
+                $list = []; $seen = [];
+                foreach (array_slice($a['models'], 0, MailAiService::MAX_MODELS) as $m) {
+                    if (!is_array($m)) continue;
+                    $model = mb_substr(trim((string)($m['model'] ?? '')), 0, 120);
+                    if ($model === '') continue;
+                    $e = trim((string)($m['endpoint'] ?? ''));
+                    if ($e !== '' && !preg_match('#^https://#i', $e) && !preg_match('#^http://(localhost|127\.0\.0\.1)(:\d+)?/#i', $e)) throw new HttpError(422, t('err.ai_endpoint'), 'validation');
+                    $id = preg_match('/^[a-z0-9]{6,16}$/', (string)($m['id'] ?? '')) ? (string)$m['id'] : bin2hex(random_bytes(4));
+                    if (isset($seen[$id])) $id = bin2hex(random_bytes(4));
+                    $seen[$id] = 1;
+                    $key = !empty($m['key']) ? Crypto::encrypt((string)$m['key']) : ($e !== '' && isset($old[$id]) ? (string)($old[$id]['key'] ?? '') : '');
+                    if ($e === '') $key = '';
+                    $list[] = ['id' => $id, 'name' => mb_substr(trim((string)($m['name'] ?? '')), 0, 60) ?: $model, 'endpoint' => $e, 'model' => $model, 'key' => $key];
+                }
+                $kv['ai_models'] = json_encode($list, JSON_UNESCAPED_UNICODE);
+                $ids = array_column($list, 'id');
+                $pp = is_array($a['purposes'] ?? null) ? $a['purposes'] : MailAiService::purposes();
+                $clean = [];
+                foreach (MailAiService::PURPOSES as $pu) if (!empty($pp[$pu]) && in_array((string)$pp[$pu], $ids, true)) $clean[$pu] = (string)$pp[$pu];
+                $kv['ai_purposes'] = json_encode($clean);
+            } elseif (is_array($a['purposes'] ?? null)) {
+                $ids = array_column(MailAiService::models(), 'id'); $clean = [];
+                foreach (MailAiService::PURPOSES as $pu) if (!empty($a['purposes'][$pu]) && in_array((string)$a['purposes'][$pu], $ids, true)) $clean[$pu] = (string)$a['purposes'][$pu];
+                $kv['ai_purposes'] = json_encode($clean);
+            }
             Config::setMany($kv);
             $audit[] = 'ai';
         }
@@ -159,7 +189,8 @@ final class AdminController
         self::admin();
         if (!Security::hit('aitest:' . Auth::id(), 10, 300)) throw new HttpError(429, t('err.rate'), 'rate_limited');
         try {
-            $out = MailAiService::chat('Antworte mit dem einzelnen Wort: OK', 'Test');
+            $mid = (string)$r->str('model_id');
+            $out = MailAiService::chat('Antworte mit dem einzelnen Wort: OK', 'Test', $mid !== '' ? 'model:' . $mid : null);
         } catch (\Throwable $e) {
             throw new HttpError(422, $e->getMessage(), 'ai_failed');
         }

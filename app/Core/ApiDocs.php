@@ -158,7 +158,7 @@ GET /admin/settings | Branding, SMTP, KI, System und Cron
 PATCH /admin/settings | Einstellungen speichern | branding{brand_name, brand_primary, …}, smtp{host, port, enc, user, pass, from, from_name}, ai{enabled, endpoint, model, key}, system{lazy_cron}
 POST /admin/branding/{kind} | Logo oder Favicon hochladen oder entfernen (kind: logo, logo_dark, login_logo, favicon) | file oder remove=1
 POST /admin/smtp-test | Test-E-Mail senden | to, optional smtp{} (ungespeicherte Einstellungen testen)
-POST /admin/ai-test | Verbindung zum KI-Anbieter testen
+POST /admin/ai-test | Verbindung zum KI-Anbieter testen (optional model_id für ein zusätzliches Modell)
 GET /admin/audit | Audit-Log | limit
 GET /admin/users | Alle Benutzer mit Status
 PATCH /admin/users/{id} | Benutzer aktivieren, deaktivieren, zum Admin machen | active, is_admin

@@ -30,11 +30,11 @@ with sync_playwright() as p:
     ok(not pg.locator('text=Wie sollen Mails kommen?').is_visible(), 'Profil: Modus-Auswahl verschwindet bei ausgeschalteten Mails')
     pg.locator('label:has-text("Benachrichtigungen per E-Mail erhalten") input').check(); sel.select_option('bundle'); pg.click('button:has-text("Speichern")'); pg.wait_for_timeout(700)
     pg.goto(BASE + '/settings?tab=ai'); pg.wait_for_timeout(800)
-    cb = pg.locator('label:has-text("im Team-Chat mitlesen"), label:has-text("mitlesen")').first
+    cb = pg.locator('label:has(input[type=checkbox]):has-text("mitlesen")').first
     ok(cb.is_visible(), 'KI-Einstellungen: Schalter «Mitlesen» sichtbar')
-    box = cb.locator('input'); was = box.is_checked(); box.click(); pg.locator('button[@click="saveAdmin(\'assistant\')"]').click(); pg.wait_for_timeout(800)
+    box = cb.locator('input'); was = box.is_checked(); box.click(); pg.locator('button[\\@click="saveAdmin(\'assistant\')"]').click(); pg.wait_for_timeout(800)
     ok(sql("select value from vt_settings where `key`='assistant_listen'") == ('0' if was else '1'), 'KI-Einstellungen: Schalter wird gespeichert')
-    box.click(); pg.locator('button[@click="saveAdmin(\'assistant\')"]').click(); pg.wait_for_timeout(600)
+    box.click(); pg.locator('button[\\@click="saveAdmin(\'assistant\')"]').click(); pg.wait_for_timeout(600)
     for tab in ('profile', 'ai'):
         m = b.new_context(viewport={'width': 390, 'height': 800}, storage_state=ctx.storage_state()).new_page(); m.goto(BASE + f'/settings?tab={tab}'); m.wait_for_timeout(900)
         ok(m.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1'), f'390 px ohne Querüberlauf ({tab})')

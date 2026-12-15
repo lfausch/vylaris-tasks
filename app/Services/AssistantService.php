@@ -251,7 +251,7 @@ final class AssistantService
         $final = ''; $nudged = false;
         for ($step = 0; $step < self::MAX_STEPS; $step++) {
             if (!$listen) self::typing((int)$ch['id']);
-            $m = MailAiService::complete($messages, $schemas, 0.2, 90);
+            $m = MailAiService::complete($messages, $schemas, 0.2, 90, $listen ? 'listen' : 'assistant');
             DB::exec('UPDATE vt_ai_jobs SET steps=? WHERE id=?', [$step + 1, $job['id']]);
             $calls = $m['tool_calls'];
             if (!$calls) {
@@ -278,7 +278,7 @@ final class AssistantService
             }
             if ($step === self::MAX_STEPS - 1) {
                 $messages[] = ['role' => 'user', 'content' => 'Fasse jetzt zusammen, was erledigt ist und was noch offen bleibt. Keine weiteren Werkzeuge.'];
-                $m = MailAiService::complete($messages, null, 0.2, 90);
+                $m = MailAiService::complete($messages, null, 0.2, 90, $listen ? 'listen' : 'assistant');
                 $final = (string)($m['content'] ?? '');
             }
         }

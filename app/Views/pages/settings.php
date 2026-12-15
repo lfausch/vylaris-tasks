@@ -76,6 +76,26 @@
       <section x-show="tab==='ai'" x-cloak class="card card-pad space-y-4"><h2 class="text-base"><?= e(t('js.ai')) ?></h2>
         <template x-if="adm"><div class="space-y-4"><p class="text-mute"><?= e(t('js.ai_text')) ?></p><label class="flex items-center gap-2"><input type="checkbox" class="check" x-model="adm.ai.enabled"><?= e(t('js.ai_enabled')) ?></label>
           <div class="grid gap-3 sm:grid-cols-2"><div class="sm:col-span-2"><label class="label"><?= e(t('js.ai_endpoint')) ?></label><input class="input font-mono" x-model="adm.ai.endpoint" placeholder="https://api.openai.com/v1"></div><div><label class="label"><?= e(t('js.ai_model')) ?></label><input class="input" x-model="adm.ai.model" placeholder="gpt-4o-mini"></div><div><label class="label"><?= e(t('js.ai_key')) ?></label><input type="password" class="input" x-model="adm.ai.key" autocomplete="new-password" :placeholder="adm.ai.has_key?VT.t('keep_password'):''"></div></div>
+          <div class="space-y-3 border-t border-line pt-4">
+            <div><h4 class="font-semibold"><?= e(t('js.ai_models_title')) ?></h4><p class="hint"><?= e(t('js.ai_models_hint')) ?></p></div>
+            <template x-for="(m, i) in adm.ai.models" :key="m.id">
+              <div class="rounded-xl border border-line p-3 space-y-2">
+                <div class="grid gap-2 sm:grid-cols-2">
+                  <div><label class="label"><?= e(t('js.ai_model_name')) ?></label><input class="input" x-model="m.name" maxlength="60" placeholder="Schnell und günstig"></div>
+                  <div><label class="label"><?= e(t('js.ai_model')) ?></label><input class="input" x-model="m.model" maxlength="120" placeholder="gpt-4o-mini"></div>
+                  <div><label class="label"><?= e(t('js.ai_model_endpoint')) ?></label><input class="input font-mono" x-model="m.endpoint" placeholder="<?= e(t('js.ai_model_same')) ?>"></div>
+                  <div><label class="label"><?= e(t('js.ai_key')) ?></label><input type="password" class="input" x-model="m.key" autocomplete="new-password" :disabled="!m.endpoint" :placeholder="m.has_key ? VT.t('keep_password') : (m.endpoint ? '' : VT.t('ai_model_same'))"></div>
+                </div>
+                <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" @click="testModel(m)" :disabled="busy || !m.model"><i class="bx bx-bot"></i><?= e(t('js.test_connection')) ?></button><button type="button" class="btn btn-secondary" @click="removeModel(i)" :aria-label="VT.t('delete')"><i class="bx bx-trash"></i></button></div>
+              </div>
+            </template>
+            <button type="button" class="btn btn-secondary" @click="addModel()" x-show="adm.ai.models.length < 12"><i class="bx bx-plus"></i><?= e(t('js.ai_model_add')) ?></button>
+            <div x-show="adm.ai.models.length" class="grid gap-3 sm:grid-cols-2">
+              <template x-for="pu in [['assistant', VT.t('ai_pu_assistant')], ['listen', VT.t('ai_pu_listen')], ['mail', VT.t('ai_pu_mail')], ['handover', VT.t('ai_pu_handover')]]" :key="pu[0]">
+                <div><label class="label" x-text="pu[1]"></label><select class="select" x-model="adm.ai.purposes[pu[0]]"><option value=""><?= e(t('js.ai_pu_default')) ?></option><template x-for="m in adm.ai.models" :key="m.id"><option :value="m.id" x-text="m.name || m.model"></option></template></select></div>
+              </template>
+            </div>
+          </div>
           <p class="text-xs" :class="aiMsg.ok?'text-emerald-600':'text-red-600'" x-show="aiMsg.text" x-text="aiMsg.text"></p>
           <div class="flex justify-between border-t border-line pt-4"><button class="btn btn-secondary" @click="aiTest()" :disabled="busy"><i class="bx bx-bot"></i><?= e(t('js.test_connection')) ?></button><button class="btn btn-primary" @click="saveAdmin('ai')"><?= e(t('js.save')) ?></button></div>
           <div class="space-y-4 border-t border-line pt-5"><h3 class="flex items-center gap-2 text-base"><i class="bx bx-bot"></i><?= e(t('js.ai_title')) ?></h3><p class="text-mute"><?= e(t('js.ai_text_assistant')) ?></p>

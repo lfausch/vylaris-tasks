@@ -16,6 +16,7 @@ Hierarchie: **Konto → Workspaces → Projekte → Aufgaben → Unteraufgaben.*
 * **Abwesenheiten:** Urlaub, Krankheit, Weiterbildung mit Vertretung; Team-Kalender; fliessen in Auslastung und Verteil-Vorschläge ein.
 * **Übergabe:** Aufgaben mit einem Übergabebericht an andere übergeben (Bericht vom Assistenten oder aus den Daten, als Kommentar, mit Benachrichtigung; auch per Assistent-Chat).
 * **Mitlesen und Mails:** Der Assistent liest in Team-Chats mit und meldet sich nur, wenn er etwas beitragen kann; Antworten auf seine Fragen brauchen kein @. Benachrichtigungs-Mails kommen gesammelt, nicht für Gelesenes und nicht nachts; im Profil wählbar (gesammelt oder täglich am Morgen).
+* **Mehrere KI-Modelle:** Standardmodell plus Zusatzmodelle, getrennt zuweisbar für Assistent, Mitlesen, Mail-Analyse/CC-Planung und Übergabeberichte (Einstellungen, KI).
 * **Team:** Auslastung je Person (offene Aufgaben und Schätzungen gegen die Wochenstunden im Profil), Aufgaben per Ziehen neu verteilen, Verteil-Vorschläge und «Überlastung ausgleichen».
 * **KI-Assistent:** eigener privater Chat und `@`-Erwähnung in jedem Chat. Mit über 50 Werkzeugen legt er Aufgaben und Projekte an, ändert, weist zu, kommentiert, plant, verteilt, fasst zusammen und schreibt in Chats. Er handelt mit den Rechten der fragenden Person; Löschen und Sammeländerungen erst nach Bestätigung; jede Aktion ist protokolliert und meist rückgängig zu machen.
 * **KI-Postfach:** liest IMAP-Postfächer (nur lesend) und schlägt Aufgaben vor. Nichts wird ohne Freigabe angelegt.
