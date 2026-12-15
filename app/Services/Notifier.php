@@ -32,29 +32,87 @@ final class Notifier
         return is_array($p) ? $p : [];
     }
 
-    /** Sendet ausstehende E-Mail-Benachrichtigungen (Cron / Lazy-Cron). */
-    public static function sendPendingEmails(int $limit = 40): int
+    /** Wartezeit, bis Benachrichtigungen per Mail gesammelt versendet werden (in der Zwischenzeit Gelesenes entfällt). */
+    public const MAIL_DELAY = 600;
+    /** Ruhezeit: nachts gehen keine Benachrichtigungs-Mails raus, sie warten bis zum Morgen. */
+    public const QUIET_FROM = 21;
+    public const QUIET_TO = 7;
+    public const MODES = ['bundle', 'daily'];
+
+    public static function emailMode(array $prefs): string
+    {
+        $m = $prefs['email_mode'] ?? 'bundle';
+        return is_string($m) && in_array($m, self::MODES, true) ? $m : 'bundle';
+    }
+
+    public static function isQuiet(int $now): bool
+    {
+        $h = (int)date('G', $now);
+        return $h >= self::QUIET_FROM || $h < self::QUIET_TO;
+    }
+
+    /**
+     * Sendet ausstehende E-Mail-Benachrichtigungen (Cron / Lazy-Cron): höchstens EINE Mail je Person und Lauf.
+     * Bereits gelesene Hinweise werden nie gemailt, nachts wird nichts gesendet, und neue Hinweise warten kurz,
+     * damit mehrere zu einer Mail zusammenfallen («daily»: eine Zusammenfassung pro Morgen).
+     */
+    public static function sendPendingEmails(int $limit = 400, ?int $now = null): int
     {
         if (!Mailer::configured()) return 0;
+        $now ??= time();
         $rows = DB::all('SELECT n.*, u.email, u.name AS uname FROM vt_notifications n JOIN vt_users u ON u.id=n.user_id
-                         WHERE n.emailed=0 AND n.created_at > ? AND u.active=1 ORDER BY n.id LIMIT ' . (int)$limit, [date('Y-m-d H:i:s', time() - 2 * 86400)]);
+                         WHERE n.emailed=0 AND n.created_at > ? AND u.active=1 ORDER BY n.id LIMIT ' . (int)$limit, [date('Y-m-d H:i:s', $now - 2 * 86400)]);
+        $byUser = [];
+        foreach ($rows as $n) $byUser[(int)$n['user_id']][] = $n;
+        $quiet = self::isQuiet($now);
         $sent = 0;
-        $digest = [];
-        foreach ($rows as $n) {
-            $prefs = self::prefs((int)$n['user_id']);
-            DB::exec('UPDATE vt_notifications SET emailed=1 WHERE id=?', [$n['id']]);
-            if (isset($prefs['email']) && !$prefs['email']) continue;
-            if ($n['type'] === 'draft' && preg_match('/^draft:(\d+)$/', (string)$n['dedupe'], $m)) {
-                $digest[(int)$n['user_id']]['mails'][] = (int)$m[1];
-                $digest[(int)$n['user_id']]['to'] = $n['email'];
-                continue;
+        foreach ($byUser as $uid => $list) {
+            $prefs = self::prefs($uid);
+            $off = isset($prefs['email']) && !$prefs['email'];
+            $mode = self::emailMode($prefs);
+            // Gelesene (oder bei ausgeschalteten Mails alle) sind erledigt und werden nicht gesendet.
+            $todo = [];
+            foreach ($list as $n) {
+                if ($off || $n['read_at'] !== null) DB::exec('UPDATE vt_notifications SET emailed=1 WHERE id=?', [$n['id']]);
+                else $todo[] = $n;
             }
-            $ok = Mailer::sendTemplate($n['email'], $n['title'], 'notification', [
-                'name' => $n['uname'], 'title' => $n['title'], 'body' => $n['body'], 'link' => $n['url'] ? abs_url(ltrim($n['url'], '/')) : abs_url(''),
+            if (!$todo || $quiet) continue;
+            if ($mode === 'daily') {
+                $cut = strtotime(date('Y-m-d', $now) . ' ' . sprintf('%02d:00:00', self::QUIET_TO));
+                if ($cut > $now) $cut -= 86400;
+                $ready = array_values(array_filter($todo, fn($n) => strtotime((string)$n['created_at']) < $cut));
+                if (!$ready) continue;
+                $send = $ready;
+            } else {
+                if (strtotime((string)$todo[0]['created_at']) > $now - self::MAIL_DELAY) continue; // noch sammeln
+                $send = $todo;
+            }
+            $sent += self::sendBundle($send);
+        }
+        return $sent;
+    }
+
+    /** Eine Mail für alle übergebenen (ungelesenen) Hinweise einer Person; Entwürfe gehen in ihre eigene Zusammenfassung. */
+    private static function sendBundle(array $list): int
+    {
+        $ids = array_map(fn($n) => (int)$n['id'], $list);
+        DB::exec('UPDATE vt_notifications SET emailed=1 WHERE id IN (' . implode(',', $ids) . ')');
+        $uid = (int)$list[0]['user_id']; $to = (string)$list[0]['email']; $name = (string)$list[0]['uname'];
+        $draftMails = $items = [];
+        foreach ($list as $n) {
+            if ($n['type'] === 'draft' && preg_match('/^draft:(\d+)$/', (string)$n['dedupe'], $m)) { $draftMails[] = (int)$m[1]; continue; }
+            $items[] = ['title' => (string)$n['title'], 'body' => (string)($n['body'] ?? ''), 'link' => $n['url'] ? abs_url(ltrim((string)$n['url'], '/')) : abs_url('')];
+        }
+        $sent = 0;
+        if ($items) {
+            $total = count($items);
+            $subject = $total === 1 ? $items[0]['title'] : t('mail.bundle_subject', ['n' => $total]);
+            $ok = Mailer::sendTemplate($to, $subject, 'notifications', [
+                'name' => $name, 'items' => array_slice($items, 0, 12), 'more' => max(0, $total - 12), 'total' => $total, 'link' => abs_url(''),
             ]);
             if ($ok) $sent++;
         }
-        foreach ($digest as $uid => $d) if (self::sendDraftDigest($uid, (string)$d['to'], array_unique($d['mails']))) $sent++;
+        if ($draftMails && self::sendDraftDigest($uid, $to, array_unique($draftMails))) $sent++;
         return $sent;
     }
 

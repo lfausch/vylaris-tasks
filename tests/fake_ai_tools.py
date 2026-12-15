@@ -10,6 +10,11 @@ def one(s, key, d=0):
     v = ids(s, key); return v[0] if v else d
 
 def plan(user, sysmsg):
+    if 'MITLESEN (WICHTIG' in sysmsg:
+        if 'WERHATZEIT' in user: return [[('workload', {'workspace_id': one(user, 'ws')})]], 'Marie hat am meisten Luft. Soll ich dafür eine Aufgabe anlegen?'
+        if 'SCHREIBVERSUCH' in user: return [[('update_task', {'task_id': one(user, 'task'), 'title': 'Heimlich geändert'})]], 'Geändert.'
+        if 'LAUT' in user: return [], 'Ich melde mich zu Wort.'
+        return [], 'KEINE_ANTWORT'
     p, t, u, ch = one(user, 'project'), one(user, 'task'), one(user, 'user'), one(user, 'channel')
     if 'PLANWERK' in user:
         w = one(user, 'ws'); fremd = one(user, 'fremd')

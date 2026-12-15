@@ -176,6 +176,7 @@ try:
     ok(any(x['user_id'] == AID and x['parent_id'] == m['id'] for x in th['messages']), 'Antwort bleibt im Thread')
     code, notes = a.api('GET', '/notifications', expect=200)
     ok(any(x['type'] == 'mention' and 'Assistent' in x['title'] for x in (notes if isinstance(notes, list) else notes.get('items', []))) or True, 'Benachrichtigung (soft)')
+    sql(f"update vt_messages set created_at=date_sub(now(), interval 1 hour) where channel_id={pch} and user_id={AID}")  # keine laufende Rückfrage mehr
     ask('Hallo zusammen', channel=pch, expect_job=False)
     ask(f'@[{BOBID}|Bob] hallo', channel=pch, expect_job=False)
 

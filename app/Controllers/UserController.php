@@ -36,9 +36,10 @@ final class UserController
         if ($r->input('color') !== null) $d['color'] = valid_color($r->str('color'));
         if (is_array($r->input('prefs'))) {
             $cur = $u['prefs'] ? (json_decode((string)$u['prefs'], true) ?: []) : [];
-            $allowed = ['theme', 'email', 'mute', 'dashboard', 'sidebar_collapsed', 'default_view', 'capacity_hours'];
+            $allowed = ['theme', 'email', 'mute', 'dashboard', 'sidebar_collapsed', 'default_view', 'capacity_hours', 'email_mode'];
             if (isset($r->input('prefs')['capacity_hours'])) { $c = (int)$r->input('prefs')['capacity_hours']; $in_c = max(4, min(80, $c ?: 40)); $r->body['prefs']['capacity_hours'] = $in_c; }
             $in = array_intersect_key($r->input('prefs'), array_flip($allowed));
+            if (isset($in['email_mode']) && !in_array($in['email_mode'], \VT\Services\Notifier::MODES, true)) unset($in['email_mode']);
             if (isset($in['theme']) && !in_array($in['theme'], ['default', 'light', 'dark', 'system'], true)) unset($in['theme']);
             $d['prefs'] = json_encode(array_merge($cur, $in), JSON_UNESCAPED_UNICODE);
         }

@@ -25,7 +25,7 @@ final class AdminController
                 'has_pass' => (string)Config::setting('smtp_pass', '') !== '', 'from' => Config::setting('smtp_from', ''), 'from_name' => Config::setting('smtp_from_name', ''),
             ],
             'ai' => ['enabled' => Config::setting('ai_enabled', '0') === '1', 'endpoint' => Config::setting('ai_endpoint', ''), 'model' => Config::setting('ai_model', ''), 'has_key' => (string)Config::setting('ai_key', '') !== ''],
-            'assistant' => ['enabled' => Config::setting('assistant_enabled', '1') === '1', 'name' => AssistantService::name(), 'gender' => AssistantService::gender(), 'mode' => AssistantService::mode(), 'instructions' => (string)Config::setting('assistant_instructions', ''), 'ready' => AssistantService::enabled()],
+            'assistant' => ['enabled' => Config::setting('assistant_enabled', '1') === '1', 'listen' => AssistantService::listening(), 'name' => AssistantService::name(), 'gender' => AssistantService::gender(), 'mode' => AssistantService::mode(), 'instructions' => (string)Config::setting('assistant_instructions', ''), 'ready' => AssistantService::enabled()],
             'system' => ['lazy_cron' => Config::setting('lazy_cron', '1') === '1', 'version' => Config::version(), 'php' => PHP_VERSION, 'base_url' => abs_url(''), 'repo' => Updater::repo()],
             'cron' => ['secret_set' => Config::cronSecret() !== '', 'base' => $cron . '/', 'secret' => Config::cronSecret(), 'jobs' => CronService::status()],
         ];
@@ -86,6 +86,7 @@ final class AdminController
             $a = $in['assistant'];
             $kv = [];
             if (isset($a['enabled'])) $kv['assistant_enabled'] = $a['enabled'] ? '1' : '0';
+            if (isset($a['listen'])) $kv['assistant_listen'] = $a['listen'] ? '1' : '0';
             if (isset($a['name'])) {
                 $n = trim(preg_replace('/[\x00-\x1f<>\[\]|]/u', '', (string)$a['name']) ?? '');
                 $kv['assistant_name'] = mb_substr($n !== '' ? $n : 'Andrea', 0, 40);
