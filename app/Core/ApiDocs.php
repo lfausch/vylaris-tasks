@@ -164,6 +164,7 @@ GET /admin/users | Alle Benutzer mit Status
 PATCH /admin/users/{id} | Benutzer aktivieren, deaktivieren, zum Admin machen | active, is_admin
 POST /admin/cron-secret | Cron-Geheimnis erneuern
 GET /admin/update/check | Nach einem Update suchen | force
+GET /admin/update/history | Versionsverlauf mit Release-Notizen des gewählten Kanals (Fallback: lokales Änderungsprotokoll)
 POST /admin/update/channel | Update-Kanal wählen (stable oder beta) | channel
 POST /admin/update/run | Verfügbares Update installieren
 POST /admin/update/rollback | Auf die letzte Sicherung zurücksetzen

@@ -239,6 +239,12 @@ final class AdminController
         return Updater::check((bool)$r->input('force')) + ['backups' => Updater::backups()];
     }
 
+    public static function updateHistory(Request $r): array
+    {
+        self::admin();
+        return Updater::history((bool)$r->input('force'));
+    }
+
     public static function updateChannel(Request $r): array
     {
         self::admin();

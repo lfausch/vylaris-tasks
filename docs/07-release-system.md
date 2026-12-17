@@ -126,3 +126,7 @@ Jedes Skript kann auch von Hand genutzt werden; `--dry-run` startet den Trockenl
 
 - Die Qualitätsprüfung im Workflow deckt nur ab, was ohne Datenbank und Browser läuft. Die Integrationstests (`tests/*.py`) laufen vor dem Beta-Release lokal; Claude bestätigt das mit `--tests-passed`.
 - Actions sind auf Hauptversionen gepinnt (`@v4`), nicht auf Commit-SHAs.
+
+## Anzeige in der App
+
+Einstellungen, Updates zeigt neben dem Kanal eine Statuskarte, die Release-Notizen der verfügbaren Version und einen Versionsverlauf des gewählten Kanals (GitHub-Releases, eine Stunde zwischengespeichert; «Stable» ohne Vorabversionen). Die Notizen stammen aus den Release-Beschreibungen, die `release.sh` erzeugt, und werden mit einem kleinen, sicheren Markdown-Renderer dargestellt. Ohne Verbindung zu GitHub erscheint das lokale `CHANGELOG.md`.

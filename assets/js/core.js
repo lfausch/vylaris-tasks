@@ -63,6 +63,36 @@
     chipStyle(color) { return 'background:' + color + '1f;color:' + color + ';'; },
     hasText(html) { return /<img|<hr/.test(html || '') || String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== ''; },
     debounce(fn, ms) { let t; return function () { const a = arguments, c = this; clearTimeout(t); t = setTimeout(() => fn.apply(c, a), ms); }; },
+    /** Kleines, sicheres Markdown (Überschriften, Listen, fett, Code, Links); HTML wird zuvor maskiert. */
+    md(src) {
+      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const inline = (t) => esc(t)
+        .replace(/`([^`]+)`/g, '<code class="rounded bg-sunken px-1 py-0.5 text-[0.85em]">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a class="text-brand underline" href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      const out = []; let list = false; let table = null;
+      const close = () => { if (list) { out.push('</ul>'); list = false; } };
+      const flush = () => {
+        if (!table) return;
+        const rows = table.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c.trim())));
+        const head = rows.length && rows[0].every((c) => c.trim() === '') ? rows.shift() : null; // leere Kopfzeile weglassen
+        out.push('<div class="my-2 overflow-x-auto"><table class="w-full text-left text-[0.92em]"><tbody>' + rows.map((r) => '<tr class="border-b border-line">' + r.map((c, i) => '<td class="py-1.5 pr-3 align-top' + (i === 0 ? ' font-medium text-mute' : '') + '">' + inline(c.trim()) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+        table = null; void head;
+      };
+      String(src || '').split(/\r?\n/).forEach((raw) => {
+        const l = raw.trimEnd(); let m;
+        if (/^\s*\|.*\|\s*$/.test(l)) { close(); (table = table || []).push(l.trim().replace(/^\||\|$/g, '').split('|')); return; }
+        flush();
+        if ((m = l.match(/^\s*[-*]\s+(.*)$/))) { if (!list) { out.push('<ul class="my-1 list-disc space-y-1 pl-5">'); list = true; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+        close();
+        if ((m = l.match(/^>\s?(.*)$/))) out.push('<div class="my-2 border-l-2 border-line pl-3 text-mute">' + inline(m[1]) + '</div>');
+        else if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) out.push('<hr class="my-3 border-line">');
+        else if ((m = l.match(/^#{1,6}\s+(.*)$/))) out.push('<p class="mt-3 mb-1 font-semibold">' + inline(m[1]) + '</p>');
+        else if (l.trim() !== '') out.push('<p class="my-1">' + inline(l) + '</p>');
+      });
+      flush(); close();
+      return out.join('');
+    },
     today() { const d = new Date(); return VT.ymd(d); },
     ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
     parseDate(s) { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); },

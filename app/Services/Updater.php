@@ -130,6 +130,70 @@ final class Updater
         return ['current' => $current, 'channel' => $channel, 'available' => version_compare($info['latest'], $current, '>')] + $info;
     }
 
+    /** Veröffentlichte Versionen eines Kanals für die Anzeige (ohne Entwürfe; «stable» ohne Vorabversionen), neueste zuerst. */
+    public static function historyFrom(array $list, string $channel, int $limit = 15): array
+    {
+        $out = [];
+        foreach ($list as $j) {
+            if (!is_array($j) || empty($j['tag_name']) || !empty($j['draft'])) continue;
+            if ($channel !== 'beta' && !empty($j['prerelease'])) continue;
+            $out[] = [
+                'version' => self::normalize((string)$j['tag_name']), 'name' => (string)($j['name'] ?? $j['tag_name']), 'published_at' => $j['published_at'] ?? null,
+                'prerelease' => !empty($j['prerelease']), 'url' => is_string($j['html_url'] ?? null) && str_starts_with($j['html_url'], 'https://') ? $j['html_url'] : null,
+                'notes' => mb_substr((string)($j['body'] ?? ''), 0, 4000),
+            ];
+        }
+        usort($out, fn($a, $b) => version_compare($b['version'], $a['version']));
+        return array_slice($out, 0, $limit);
+    }
+
+    /** Änderungsprotokoll dieser Installation (CHANGELOG.md), falls GitHub nicht erreichbar ist. */
+    public static function parseChangelog(string $md, int $limit = 15): array
+    {
+        $out = [];
+        $parts = preg_split('/^## \[([^\]]+)\](?:\s*-\s*(\S+))?[^\n]*\n/m', $md, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [];
+        for ($i = 1; $i + 2 < count($parts); $i += 3) {
+            $v = self::normalize((string)$parts[$i]);
+            if (!preg_match('/^\d+\.\d+\.\d+(-beta\.\d+)?$/', $v)) continue;
+            $out[] = ['version' => $v, 'name' => $v, 'published_at' => $parts[$i + 1] ?: null, 'prerelease' => str_contains($v, '-'), 'url' => null, 'notes' => mb_substr(trim((string)($parts[$i + 2] ?? '')), 0, 4000)];
+        }
+        return array_slice($out, 0, $limit);
+    }
+
+    /** Markiert jede Version als installiert oder neuer als die installierte. */
+    public static function markHistory(array $releases, string $current): array
+    {
+        return array_map(function ($r) use ($current) {
+            $c = version_compare($r['version'], $current);
+            return $r + ['installed' => $c === 0, 'newer' => $c > 0];
+        }, $releases);
+    }
+
+    public static function history(bool $force = false): array
+    {
+        $channel = self::channel(); $current = Config::version();
+        $cacheFile = APP_ROOT . "/storage/cache/update-history-$channel.json";
+        $rel = null; $source = 'github';
+        if (!$force && is_file($cacheFile) && filemtime($cacheFile) > time() - 3600) {
+            $c = json_decode((string)file_get_contents($cacheFile), true);
+            if (is_array($c) && is_array($c['releases'] ?? null)) $rel = $c['releases'];
+        }
+        if ($rel === null) {
+            try {
+                $list = json_decode((string)self::http('https://api.github.com/repos/' . self::repo() . '/releases?per_page=30'), true);
+                if (!is_array($list)) throw new \RuntimeException('keine Antwort');
+                $rel = self::historyFrom($list, $channel);
+                if ($rel) @file_put_contents($cacheFile, json_encode(['releases' => $rel]));
+            } catch (\Throwable $e) { $rel = []; }
+            if (!$rel) {
+                $f = APP_ROOT . '/CHANGELOG.md';
+                $rel = is_file($f) ? self::parseChangelog((string)file_get_contents($f)) : [];
+                $source = 'local';
+            }
+        }
+        return ['channel' => $channel, 'current' => $current, 'source' => $source, 'releases' => self::markHistory($rel, $current)];
+    }
+
     public static function backups(): array
     {
         $out = [];

@@ -240,7 +240,7 @@
     // ---------------- Einstellungen
     Alpine.data('settingsPage', (tab, isAdmin) => ({
       COLORS, tab: tab || 'profile', me: VT.me, isAdmin, profile: { name: VT.me.name, job_title: VT.me.job_title || '', color: VT.me.color, theme: (VT.me.prefs || {}).theme || 'default', email_notifications: (VT.me.prefs || {}).email !== false, email_mode: (VT.me.prefs || {}).email_mode || 'bundle', capacity_hours: (VT.me.prefs || {}).capacity_hours || 40 },
-      invites: [], inv: { email: '', workspace_id: '' }, keys: [], newKey: '', createdKey: '', log: null, logRows: [], adm: null, users: [], audit: [], upd: null, busy: false, smtpMsg: { ok: false, text: '', log: '' }, aiMsg: { ok: false, text: '' },
+      invites: [], inv: { email: '', workspace_id: '' }, keys: [], newKey: '', createdKey: '', log: null, logRows: [], adm: null, users: [], audit: [], upd: null, hist: null, busy: false, smtpMsg: { ok: false, text: '', log: '' }, aiMsg: { ok: false, text: '' },
       get sections() { const s = [{ k: 'profile', label: 'Profil', icon: 'bx-user' }, { k: 'invites', label: 'Einladungen', icon: 'bx-user-plus' }, { k: 'api', label: 'API-Schlüssel', icon: 'bx-key' }, { k: 'memory', label: 'Assistent-Gedächtnis', icon: 'bx-brain' }]; if (this.isAdmin) s.push({ k: 'branding', label: 'Branding', icon: 'bx-palette' }, { k: 'smtp', label: 'E-Mail (SMTP)', icon: 'bx-mail-send' }, { k: 'ai', label: 'KI-Assistent', icon: 'bx-bot' }, { k: 'cron', label: 'Cron & System', icon: 'bx-time-five' }, { k: 'users', label: 'Benutzer', icon: 'bx-group' }, { k: 'audit', label: 'Audit-Log', icon: 'bx-shield-quarter' }, { k: 'update', label: 'Updates', icon: 'bx-cloud-download' }); return s; },
       async init() { this.$watch('tab', (v) => this.enter(v)); await this.enter(this.tab); },
       mem: [], rem: [], newMem: '', newRem: { remind_at: '', text: '', instruction: '', repeat: 'none' },
@@ -259,7 +259,7 @@
           if (this.isAdmin && ['branding', 'smtp', 'ai', 'cron', 'update'].includes(v) && !this.adm) this.adm = await VT.get('/admin/settings');
           if (this.isAdmin && v === 'users') this.users = await VT.get('/admin/users');
           if (this.isAdmin && v === 'audit') this.audit = await VT.get('/admin/audit?limit=150');
-          if (this.isAdmin && v === 'update') { this.upd = await VT.get('/admin/update/check'); }
+          if (this.isAdmin && v === 'update') { this.upd = await VT.get('/admin/update/check'); this.loadHistory(false); }
         } catch (e) { /* Hinweis */ }
       },
       async saveProfile() { const prefs = { theme: this.profile.theme, email: this.profile.email_notifications, email_mode: this.profile.email_mode, capacity_hours: this.profile.capacity_hours || 40 }; const r = await VT.patch('/me', { name: this.profile.name, job_title: this.profile.job_title, color: this.profile.color, prefs }); Object.assign(VT.me, r); this.me = VT.me; const mode = this.profile.theme === 'default' ? (VT.boot.brand_theme || 'system') : this.profile.theme; if (this.profile.theme !== 'default') document.documentElement.classList.toggle('dark', mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)); VT.toast(VT.t('saved')); },
@@ -280,8 +280,9 @@
       async aiTest() { this.busy = true; this.aiMsg = { ok: false, text: '' }; try { await this.saveAdmin('ai'); const r = await VT.post('/admin/ai-test', {}, { silent: true }); this.aiMsg = { ok: true, text: VT.t('connection_ok') + ': ' + r.reply }; } catch (e) { this.aiMsg = { ok: false, text: e.message }; } finally { this.busy = false; } },
       async rotateCron() { if (!(await VT.confirm(VT.t('rotate_secret') + '?', VT.t('rotate_hint'), VT.t('rotate'), false))) return; this.adm.cron = await VT.post('/admin/cron-secret'); },
       async userSet(u, ch) { await VT.patch('/admin/users/' + u.id, ch); Object.assign(u, ch); },
-      async checkUpdate(force) { this.busy = true; try { this.upd = await VT.get('/admin/update/check' + (force ? '?force=1' : '')); } catch (e) { /* Hinweis */ } finally { this.busy = false; } },
-      async setChannel(c) { this.busy = true; try { this.upd = await VT.post('/admin/update/channel', { channel: c }); VT.toast(VT.t('channel_changed')); } catch (e) { await this.checkUpdate(false); } finally { this.busy = false; } },
+      async loadHistory(force) { try { this.hist = await VT.get('/admin/update/history' + (force ? '?force=1' : ''), { silent: true }); } catch (e) { this.hist = { releases: [], source: 'local' }; } },
+      async checkUpdate(force) { this.busy = true; try { this.upd = await VT.get('/admin/update/check' + (force ? '?force=1' : '')); this.loadHistory(force); } catch (e) { /* Hinweis */ } finally { this.busy = false; } },
+      async setChannel(c) { this.busy = true; try { this.upd = await VT.post('/admin/update/channel', { channel: c }); this.hist = null; this.loadHistory(false); VT.toast(VT.t('channel_changed')); } catch (e) { await this.checkUpdate(false); } finally { this.busy = false; } },
       async runUpdate() { if (!(await VT.confirm(VT.t('start_update') + '?', VT.t('update_confirm'), VT.t('start_update'), false))) return; this.busy = true; try { const r = await VT.post('/admin/update/run', {}); VT.toast(VT.t('update_done') + ' ' + (r.version || '')); setTimeout(() => location.reload(), 1500); } catch (e) { this.busy = false; } },
       async rollback() { if (!(await VT.confirm(VT.t('rollback') + '?', VT.t('rollback_hint'), VT.t('rollback')))) return; this.busy = true; try { await VT.post('/admin/update/rollback', {}); VT.toast(VT.t('rollback_done')); setTimeout(() => location.reload(), 1500); } catch (e) { this.busy = false; } },
     }));

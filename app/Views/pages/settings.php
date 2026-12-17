@@ -119,10 +119,45 @@
       <section x-show="tab==='update'" x-cloak class="card card-pad space-y-4"><h2 class="text-base"><?= e(t('js.updates')) ?></h2>
         <template x-if="upd"><div class="space-y-4">
           <div class="max-w-md"><label class="label" for="upd-channel"><?= e(t('js.update_channel')) ?></label><select id="upd-channel" class="select" :value="upd.channel" @change="setChannel($event.target.value)" :disabled="busy"><option value="stable"><?= e(t('js.channel_stable')) ?></option><option value="beta"><?= e(t('js.channel_beta')) ?></option></select><p class="mt-1 text-xs text-mute" x-text="upd.channel==='beta'?VT.t('channel_beta_hint'):VT.t('channel_stable_hint')"></p><p class="mt-1 text-xs text-amber-600" x-show="upd.channel==='stable' && /-beta\./.test(upd.current)"><i class="bx bx-info-circle mr-1 align-middle"></i><?= e(t('js.channel_on_beta')) ?></p></div>
-          <div class="flex flex-wrap items-center gap-3 rounded-xl bg-sunken p-4"><div class="flex-1"><p class="text-xs text-mute"><?= e(t('js.installed_version')) ?></p><p class="text-xl font-semibold" x-text="upd.current"></p></div><div class="flex-1"><p class="text-xs text-mute"><?= e(t('js.latest_version')) ?></p><p class="text-xl font-semibold" :class="upd.available?'text-emerald-600':''" x-text="upd.latest||'–'"></p></div><button class="btn btn-secondary btn-sm" @click="checkUpdate(true)" :disabled="busy"><i class="bx bx-refresh"></i><?= e(t('js.check_updates')) ?></button></div>
-          <p class="text-xs text-red-600" x-show="upd.error" x-text="upd.error"></p>
-          <div x-show="upd.available" class="space-y-3 rounded-xl border border-emerald-500/40 p-4"><p class="font-medium"><i class="bx bx-gift mr-1 align-middle text-lg text-emerald-600"></i><?= e(t('js.update_available')) ?> <span x-text="upd.latest"></span> <span class="badge ml-1" x-show="upd.prerelease"><?= e(t('js.prerelease')) ?></span></p><pre class="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-xs" x-text="upd.notes||VT.t('no_notes')"></pre><p class="text-xs text-mute"><?= e(t('js.update_hint')) ?></p><button class="btn btn-primary" @click="runUpdate()" :disabled="busy"><i class="bx bx-download"></i><?= e(t('js.start_update')) ?></button></div>
-          <div x-show="!upd.available && !upd.error" class="text-mute"><i class="bx bx-check-circle mr-1 align-middle text-lg text-emerald-600"></i><?= e(t('js.up_to_date')) ?></div>
+          <div class="overflow-hidden rounded-2xl border border-line">
+            <div class="flex flex-wrap items-center gap-4 p-5" :class="upd.available?'bg-emerald-500/10':'bg-sunken'">
+              <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-2xl" :class="upd.error?'bg-red-500/15 text-red-600':(upd.available?'bg-emerald-500/20 text-emerald-600':'bg-surface text-emerald-600')"><i class="bx" :class="upd.error?'bx-error-circle':(upd.available?'bx-gift':'bx-check-shield')"></i></div>
+              <div class="min-w-0 flex-1"><p class="text-xs text-mute"><?= e(t('js.installed_version')) ?></p><p class="flex flex-wrap items-center gap-2 text-2xl font-semibold"><span x-text="upd.current"></span><span class="badge" x-text="upd.channel==='beta'?VT.t('channel_beta_short'):VT.t('channel_stable_short')"></span><span class="badge" x-show="/-beta\./.test(upd.current)"><?= e(t('js.prerelease')) ?></span></p>
+                <p class="mt-1 text-sm" x-show="!upd.error" :class="upd.available?'text-emerald-700 dark:text-emerald-400':'text-mute'" x-text="upd.available?(VT.t('update_available')+' '+upd.latest):VT.t('up_to_date')"></p></div>
+              <div class="text-right"><p class="text-xs text-mute"><?= e(t('js.latest_version')) ?></p><p class="text-lg font-semibold" :class="upd.available?'text-emerald-600':''" x-text="upd.latest||'–'"></p><p class="text-xs text-mute" x-show="upd.published_at" x-text="VT.fmtDate(upd.published_at)"></p></div>
+              <button class="btn btn-secondary btn-sm" @click="checkUpdate(true)" :disabled="busy"><i class="bx bx-refresh"></i><?= e(t('js.check_updates')) ?></button>
+            </div>
+            <p class="border-t border-line px-5 py-3 text-xs text-red-600" x-show="upd.error" x-text="upd.error"></p>
+            <div x-show="upd.available" class="space-y-3 border-t border-line p-5">
+              <p class="section-title"><?= e(t('js.whats_new')) ?> <span class="badge ml-1" x-show="upd.prerelease"><?= e(t('js.prerelease')) ?></span></p>
+              <div class="max-h-64 overflow-auto rounded-xl bg-sunken p-4 text-sm leading-relaxed" x-html="VT.md(upd.notes) || VT.t('no_notes')"></div>
+              <p class="text-xs text-mute"><?= e(t('js.update_hint')) ?></p>
+              <div class="flex flex-wrap gap-2"><button class="btn btn-primary" @click="runUpdate()" :disabled="busy"><i class="bx bx-download"></i><?= e(t('js.start_update')) ?></button><a class="btn btn-ghost" x-show="upd.url" :href="upd.url" target="_blank" rel="noopener noreferrer"><i class="bx bxl-github"></i><?= e(t('js.on_github')) ?></a></div>
+            </div>
+          </div>
+          <div>
+            <div class="mb-2 flex items-center gap-2"><h3 class="section-title"><i class="bx bx-history mr-1 align-middle"></i><?= e(t('js.changelog')) ?></h3><span class="badge" x-show="hist && hist.source==='local'"><?= e(t('js.changelog_local')) ?></span></div>
+            <p class="py-3 text-sm text-mute" x-show="!hist"><i class="bx bx-loader-alt mr-1 align-middle"></i><?= e(t('js.loading')) ?></p>
+            <p class="py-3 text-sm text-mute" x-show="hist && !hist.releases.length"><?= e(t('js.changelog_empty')) ?></p>
+            <div class="space-y-2" x-show="hist && hist.releases.length">
+              <template x-for="(r, i) in (hist ? hist.releases : [])" :key="r.version">
+                <details class="group rounded-xl border border-line" :open="r.newer || r.installed || i === 0">
+                  <summary class="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3">
+                    <i class="bx bx-chevron-right text-lg text-mute transition-transform group-open:rotate-90"></i>
+                    <span class="font-semibold" x-text="'v' + r.version"></span>
+                    <span class="badge" x-show="r.installed"><?= e(t('js.installed')) ?></span>
+                    <span class="badge" x-show="r.newer"><?= e(t('js.newer')) ?></span>
+                    <span class="badge" x-show="r.prerelease"><?= e(t('js.prerelease')) ?></span>
+                    <span class="ml-auto text-xs text-mute" x-text="r.published_at ? VT.fmtDate(r.published_at) : ''"></span>
+                  </summary>
+                  <div class="border-t border-line px-4 py-3 text-sm leading-relaxed">
+                    <div x-html="VT.md(r.notes) || ('<p class=&quot;text-mute&quot;>' + VT.t('no_notes') + '</p>')"></div>
+                    <a class="mt-2 inline-flex items-center gap-1 text-xs text-brand underline" x-show="r.url" :href="r.url" target="_blank" rel="noopener noreferrer"><i class="bx bxl-github"></i><?= e(t('js.on_github')) ?></a>
+                  </div>
+                </details>
+              </template>
+            </div>
+          </div>
           <div x-show="upd.backups && upd.backups.length"><h3 class="section-title mb-2"><?= e(t('js.backups')) ?></h3><template x-for="b in upd.backups" :key="b.file"><div class="flex gap-3 py-1 text-xs"><span class="flex-1 font-mono" x-text="b.file"></span><span class="text-mute" x-text="VT.fmtSize(b.size)+' · '+VT.fmtDateTime(b.created_at)"></span></div></template><button class="btn btn-ghost btn-sm mt-2" @click="rollback()"><i class="bx bx-undo"></i><?= e(t('js.rollback')) ?></button></div>
           <div class="grid grid-cols-2 gap-3 border-t border-line pt-4 text-xs text-mute"><span><?= e(t('js.repo')) ?>: <code x-text="adm&&adm.system.repo"></code></span><span>PHP <span x-text="adm&&adm.system.php"></span></span></div></div></template></section>
       <?php endif; ?>
