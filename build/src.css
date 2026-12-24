@@ -8,10 +8,14 @@
 @layer base {
   :root {
     --c-primary: 99 102 241; --c-secondary: 15 23 42; --c-accent: 245 158 11; --c-bg: 246 247 251; --r: 0.75rem;
-    --surface: 255 255 255; --sunken: 241 244 249; --line: 226 232 240; --ink: 15 23 42; --mute: 100 116 139;
+    --surface: 255 255 255; --sunken: 241 244 249; --line: 226 232 240; --ink: 15 23 42; --mute: 84 98 122;
+    --c-primary-strong: 79 70 229; --c-primary-ink: 79 70 229;
+    /* Bewegung: zentrale Dauer- und Easing-Werte (Reduced Motion setzt sie auf nahezu 0) */
+    --dur-fast: 120ms; --dur-base: 160ms; --dur-slow: 240ms; --ease: cubic-bezier(.2, .7, .2, 1);
     color-scheme: light;
   }
   html.dark {
+    --c-primary-ink: 165 180 252;
     --surface: 17 22 35; --sunken: 12 16 27; --line: 36 44 62; --ink: 226 232 240; --mute: 142 155 176; --c-bg: 11 15 25;
     color-scheme: dark;
   }
@@ -29,12 +33,12 @@
 
 @layer components {
   /* ---------- Schaltflächen (kein Eindrück-Effekt beim Klicken, nur Hover) ---------- */
-  .btn { @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50; }
-  .btn-primary { @apply border-transparent bg-primary text-white hover:bg-primary/90; }
+  .btn { @apply inline-flex h-9 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-50; }
+  .btn-primary { @apply border-transparent bg-primary-strong text-white hover:bg-primary-strong/90; }
   .btn-secondary { @apply border-line bg-surface text-ink hover:bg-sunken; }
   .btn-ghost { @apply border-transparent bg-transparent text-mute hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
   .btn-danger { @apply border-transparent bg-red-600 text-white hover:bg-red-700; }
-  .btn-soft { @apply border-transparent bg-primary/10 text-primary hover:bg-primary/15; }
+  .btn-soft { @apply border-transparent bg-primary/10 text-primary-ink hover:bg-primary/15; }
   .btn-sm { @apply h-8 px-3 text-xs; }
   .btn-xs { @apply h-7 gap-1 px-2 text-xs; }
   .btn-icon { @apply w-9 px-0; }
@@ -65,7 +69,7 @@
   /* ---------- Menüs & Dialoge ---------- */
   .menu { @apply z-50 min-w-[180px] animate-pop-in rounded-xl border border-line bg-surface p-1 shadow-pop; }
   .menu-item { @apply flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] text-ink transition-colors hover:bg-black/5 dark:hover:bg-white/10; }
-  .menu-item.active { @apply bg-primary/10 text-primary; }
+  .menu-item.active { @apply bg-primary/10 text-primary-ink; }
   .menu-item.danger { @apply text-red-600 hover:bg-red-500/10; }
   .menu-sep { @apply my-1 border-t border-line; }
   .menu-label { @apply px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-mute; }
@@ -80,7 +84,7 @@
   .badge { @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4; }
   .chip { @apply inline-flex max-w-full items-center gap-1 truncate rounded-full border border-line bg-surface px-2 py-0.5 text-xs text-ink; }
   .dot { @apply inline-block h-2 w-2 shrink-0 rounded-full; }
-  .avatar { @apply relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold uppercase text-white ring-2 ring-surface; }
+  .avatar { background-image: linear-gradient(rgb(0 0 0 / .18), rgb(0 0 0 / .18)) !important; @apply relative inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold uppercase text-white ring-2 ring-surface; }
   .avatar img { @apply h-full w-full object-cover; }
   .kbd { @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-line bg-sunken px-1 text-[10px] font-medium text-mute; }
   .progress { @apply h-1.5 w-full overflow-hidden rounded-full bg-mute/15; }
@@ -95,13 +99,35 @@
   .skeleton::after { content: ''; @apply absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite]; background: linear-gradient(90deg, transparent, rgb(var(--mute) / .12), transparent); }
   .empty { @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center text-mute; }
   .empty i { @apply text-4xl opacity-60; }
+  /* Ladezustand: jeder Button mit aria-busy="true" zeigt einen Spinner statt seines Icons und ist gesperrt */
+  .btn[aria-busy='true'] { @apply pointer-events-none relative opacity-80; }
+  .btn[aria-busy='true'] > i:first-child { @apply hidden; }
+  .btn[aria-busy='true']::before { content: ''; @apply h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent; }
+  .btn-icon[aria-busy='true']::before { @apply m-0; }
+  .btn.is-done { @apply pointer-events-none; }
+  .btn.is-done > i:first-child { @apply hidden; }
+  .btn.is-done::before { content: '\2713'; @apply text-sm font-bold; }
+  /* Hinweise */
+  .toast-bar { @apply absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current opacity-30; animation: toast-bar var(--toast-ms, 3200ms) linear forwards; }
+  @keyframes toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+  .toast:hover .toast-bar, .toast:focus-within .toast-bar { animation-play-state: paused; }
+  /* Oberer Ladebalken (unbestimmt, da kein echter Fortschritt bekannt ist) */
+  .topbar { @apply pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 overflow-hidden opacity-0 transition-opacity; }
+  .topbar.on { @apply opacity-100; }
+  .topbar > span { @apply block h-full w-2/5 animate-bar rounded-full bg-primary; }
+  /* Schmale Seitenleiste (Desktop) */
+  .side-mini .nav-item { font-size: 0; @apply justify-center px-0; }
+  .side-mini .nav-item i { font-size: 18px; }
+  .side-mini .nav-item .nav-count { @apply absolute right-1 top-0.5 ml-0 text-[9px]; font-size: 9px; }
+  .side-mini .nav-item { @apply relative; }
+  .side-mini .side-hide { @apply hidden; }
   .tip { @apply pointer-events-none absolute z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] text-white shadow-pop; }
 
   /* ---------- Navigation ---------- */
   .nav-item { @apply flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-mute transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
-  .nav-item.active { @apply bg-primary/10 text-primary; }
+  .nav-item.active { @apply bg-primary/10 text-primary-ink; }
   .nav-item i { @apply text-[18px]; }
-  .nav-count { @apply ml-auto rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-white; }
+  .nav-count { @apply ml-auto rounded-full bg-primary-strong px-1.5 text-[10px] font-semibold leading-4 text-white; }
 
   /* ---------- Aufgaben ---------- */
   .task-row { @apply relative flex min-h-[38px] items-center gap-2 border-b border-line/70 px-3 text-[13px] transition-colors hover:bg-sunken/70; }
@@ -122,9 +148,9 @@
   .prose-vt blockquote { @apply my-2 border-l-[3px] border-primary/40 pl-3 text-mute; }
   .prose-vt code { @apply rounded bg-sunken px-1 py-0.5 font-mono text-[12px]; }
   .prose-vt pre { @apply my-2 overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-[12px]; }
-  .prose-vt a { @apply text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary; }
+  .prose-vt a { @apply text-primary-ink underline decoration-primary/30 underline-offset-2 hover:decoration-primary; }
   .prose-vt hr { @apply my-3 border-line; }
-  .prose-vt .mention { @apply rounded bg-primary/10 px-1 font-medium text-primary; }
+  .prose-vt .mention { @apply rounded bg-primary/10 px-1 font-medium text-primary-ink; }
   .rich { @apply rounded-lg border border-line bg-surface transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20; }
   .rich-bar { @apply flex flex-wrap items-center gap-0.5 border-b border-line px-1.5 py-1; }
   .rich-bar button { @apply inline-flex h-7 w-7 items-center justify-center rounded-md text-base text-mute transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10; }
@@ -135,7 +161,7 @@
   .msg { @apply relative flex gap-3 px-4 py-1 hover:bg-sunken/60; }
   .msg-tools { @apply absolute -top-3.5 right-4 z-10 hidden items-center rounded-lg border border-line bg-surface p-0.5 shadow-card group-hover:flex; }
   .react { @apply inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface px-2 text-xs text-mute transition-colors hover:border-primary/50; }
-  .react.mine { @apply border-primary/50 bg-primary/10 text-primary; }
+  .react.mine { @apply border-primary/50 bg-primary/10 text-primary-ink; }
 
   /* ---------- Gantt / Graph ---------- */
   .gantt-bar { @apply absolute flex h-5 cursor-grab items-center overflow-hidden rounded-md px-1.5 text-[11px] font-medium text-white shadow-card; }
@@ -149,4 +175,15 @@
 }
 
 @media print { .no-print { display: none !important; } }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+/* Nutzerfarben für Chips: Schrift aus der Farbe abgeleitet, damit der Kontrast in Hell und Dunkel reicht */
+[style*='--chip'] { color: color-mix(in srgb, var(--chip) 58%, #000); }
+html.dark [style*='--chip'] { color: color-mix(in srgb, var(--chip) 55%, #fff); }
+/* Statusfarben als Text: im Dunkelmodus heller, auf Tönungen im Hellmodus dunkler */
+html.dark .text-red-600 { color: rgb(248 113 113); }
+html.dark .text-sky-600 { color: rgb(125 211 252); }
+html.dark .text-emerald-600 { color: rgb(52 211 153); }
+html.dark .text-amber-600 { color: rgb(251 191 36); }
+.badge.text-sky-600 { color: rgb(3 105 161); }
+.badge.text-emerald-600 { color: rgb(4 120 87); }
+.badge.text-amber-600 { color: rgb(180 83 9); }
+@media (prefers-reduced-motion: reduce) { :root { --dur-fast: .01ms; --dur-base: .01ms; --dur-slow: .01ms; } *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } .skeleton::after { display: none; } .btn[aria-busy='true']::before { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; } }

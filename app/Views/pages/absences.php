@@ -14,15 +14,15 @@
         <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="shift(4)" aria-label="<?= e(t('js.abs_next')) ?>"><i class="bx bx-chevron-right"></i></button>
       </div>
     </div>
-    <div class="scroll-x overflow-x-auto">
+    <div class="scroll-x overflow-x-auto" tabindex="0">
       <div x-show="loading" class="skeleton m-4 h-24"></div>
       <table class="w-full text-[11px]" x-show="!loading" x-cloak>
         <thead><tr class="border-b border-line text-mute">
           <th class="sticky left-0 z-10 w-[170px] min-w-[170px] bg-surface px-3 py-2 text-left font-medium"><?= e(t('js.abs_person')) ?></th>
           <template x-for="w in weeks" :key="w.start"><th class="border-l border-line px-1 py-2 text-left font-medium" :colspan="5" x-text="VT.t('abs_week', {n: w.n, date: VT.fmtDate(w.start)})"></th></template>
         </tr><tr class="border-b border-line text-mute">
-          <th class="sticky left-0 z-10 bg-surface"></th>
-          <template x-for="d in days" :key="d.ymd"><th class="min-w-[26px] px-0.5 py-1 text-center font-normal" :class="[d.mon ? 'border-l border-line' : '', d.today ? 'text-primary font-semibold' : '']" x-text="d.label"></th></template>
+          <th class="sticky left-0 z-10 bg-surface"><span class="sr-only"><?= e(t('js.abs_person')) ?></span></th>
+          <template x-for="d in days" :key="d.ymd"><th class="min-w-[26px] px-0.5 py-1 text-center font-normal" :class="[d.mon ? 'border-l border-line' : '', d.today ? 'text-primary-ink font-semibold' : '']" x-text="d.label"></th></template>
         </tr></thead>
         <tbody>
           <template x-for="p in people" :key="p.id">
@@ -77,7 +77,7 @@
         <div><label class="label"><?= e(t('js.abs_note')) ?></label><textarea class="textarea" rows="2" maxlength="500" x-model="form.note"></textarea></div>
         <p class="text-xs text-mute"><?= e(t('js.abs_privacy')) ?></p>
       </div>
-      <div class="modal-foot"><button type="button" class="btn btn-ghost" @click="form=null"><?= e(t('js.cancel')) ?></button><button type="submit" class="btn btn-primary" :disabled="busy"><?= e(t('js.save')) ?></button></div>
+      <div class="modal-foot"><button type="button" class="btn btn-ghost" @click="form=null"><?= e(t('js.cancel')) ?></button><button type="submit" class="btn btn-primary" :disabled="busy" :aria-busy="busy"><?= e(t('js.save')) ?></button></div>
     </form></template>
   </div>
 </div>

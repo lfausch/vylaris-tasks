@@ -5,7 +5,7 @@
 
   <div x-show="tab==='drafts'">
     <div class="mb-3 flex items-center gap-2"><div class="seg"><button type="button" :class="{active:status==='pending'}" @click="status='pending';loadDrafts()"><?= e(t('js.pending')) ?></button><button type="button" :class="{active:status==='approved'}" @click="status='approved';loadDrafts()"><?= e(t('js.approved')) ?></button><button type="button" :class="{active:status==='rejected'}" @click="status='rejected';loadDrafts()"><?= e(t('js.rejected')) ?></button></div>
-      <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="checkAll()" :disabled="busy"><i class="bx bx-refresh" :class="{'animate-spin':busy}"></i><?= e(t('js.check_now')) ?></button></div>
+      <button type="button" class="btn btn-secondary btn-sm ml-auto" @click="checkAll()" :disabled="busy" :aria-busy="busy"><i class="bx bx-refresh" :class="{'animate-spin':busy}"></i><?= e(t('js.check_now')) ?></button></div>
     <div class="space-y-3">
       <template x-for="d in drafts" :key="d.id">
         <article class="card card-pad">
@@ -21,7 +21,7 @@
           </div>
           <p class="mt-2 text-xs text-mute" x-show="d.reason"><i class="bx bx-bot align-middle"></i> <span x-text="d.reason"></span></p>
           <div class="mt-4 flex justify-end gap-2" x-show="d.status==='pending'"><button type="button" class="btn btn-secondary btn-sm" @click="reject(d)"><i class="bx bx-x"></i><?= e(t('js.reject')) ?></button><button type="button" class="btn btn-primary btn-sm" @click="approve(d)" :disabled="!d.project_id"><i class="bx bx-check"></i><?= e(t('js.approve_create')) ?></button></div>
-          <p class="mt-3 text-xs text-mute" x-show="d.status==='approved'&&d.task_id"><a href="#" class="text-primary hover:underline" @click.prevent="VT.openTask(d.task_id)"><?= e(t('js.open_task')) ?></a></p>
+          <p class="mt-3 text-xs text-mute" x-show="d.status==='approved'&&d.task_id"><a href="#" class="text-primary-ink hover:underline" @click.prevent="VT.openTask(d.task_id)"><?= e(t('js.open_task')) ?></a></p>
         </article>
       </template>
     </div>
@@ -33,7 +33,7 @@
     <div class="card divide-y divide-line overflow-hidden">
       <template x-for="m in plan" :key="m.id"><div class="px-4 py-3"><div class="flex items-center gap-2"><i class="bx bx-envelope text-lg text-mute"></i><p class="min-w-0 flex-1 truncate text-[13px] font-medium" x-text="m.subject||'(ohne Betreff)'"></p><span class="text-xs text-mute" x-text="VT.fmtDateTime(m.received_at)"></span></div>
         <p class="mt-0.5 truncate text-xs text-mute" x-text="m.from+(m.to?' → '+m.to:'')"></p>
-        <p class="mt-1 text-xs" :class="m.analyzed?'':'text-mute'"><i class="bx align-middle" :class="m.analyzed?'bx-check-circle text-emerald-600':'bx-time-five'"></i> <span x-text="m.outcome||VT.t('cc_waiting')"></span> <template x-for="id in m.task_ids" :key="id"><a href="#" class="ml-1 text-primary hover:underline" @click.prevent="VT.openTask(id)">#<span x-text="id"></span></a></template></p></div></template>
+        <p class="mt-1 text-xs" :class="m.analyzed?'':'text-mute'"><i class="bx align-middle" :class="m.analyzed?'bx-check-circle text-emerald-600':'bx-time-five'"></i> <span x-text="m.outcome||VT.t('cc_waiting')"></span> <template x-for="id in m.task_ids" :key="id"><a href="#" class="ml-1 text-primary-ink hover:underline" @click.prevent="VT.openTask(id)">#<span x-text="id"></span></a></template></p></div></template>
       <div class="empty" x-show="!plan.length"><i class="bx bx-envelope"></i><p><?= e(t('js.cc_empty')) ?></p></div>
     </div>
   </div>
@@ -41,7 +41,7 @@
   <div x-show="tab==='accounts'" x-cloak>
     <p class="mb-3 rounded-lg bg-sunken px-3 py-2 text-xs text-mute" x-show="!aiConfigured"><i class="bx bx-info-circle align-middle"></i> <?= e(t('js.ai_not_configured')) ?></p>
     <div class="space-y-3">
-      <template x-for="a in accounts" :key="a.id"><div class="card card-pad"><div class="flex items-center gap-3"><i class="bx bx-envelope text-xl text-mute"></i><div class="min-w-0 flex-1"><p class="truncate font-medium"><span x-text="a.name"></span> <span class="badge ml-1 bg-primary/10 text-primary" x-show="a.mode==='cc'"><?= e(t('js.cc_mode_badge')) ?></span></p><p class="truncate text-xs text-mute" x-text="a.username+' @ '+a.host+':'+a.port+' · '+a.folder"></p></div><span class="badge" :class="a.active?'':'opacity-60'" x-text="a.active?VT.t('active'):VT.t('paused')"></span><button class="btn btn-secondary btn-sm" @click="checkAccount(a)"><i class="bx bx-refresh"></i><?= e(t('js.check_now')) ?></button><button class="btn btn-ghost btn-sm" @click="edit(a)"><i class="bx bx-edit"></i></button><button class="btn btn-ghost btn-icon btn-sm" @click="delAccount(a)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div>
+      <template x-for="a in accounts" :key="a.id"><div class="card card-pad"><div class="flex items-center gap-3"><i class="bx bx-envelope text-xl text-mute"></i><div class="min-w-0 flex-1"><p class="truncate font-medium"><span x-text="a.name"></span> <span class="badge ml-1 bg-primary/10 text-primary-ink" x-show="a.mode==='cc'"><?= e(t('js.cc_mode_badge')) ?></span></p><p class="truncate text-xs text-mute" x-text="a.username+' @ '+a.host+':'+a.port+' · '+a.folder"></p></div><span class="badge" :class="a.active?'':'opacity-60'" x-text="a.active?VT.t('active'):VT.t('paused')"></span><button class="btn btn-secondary btn-sm" @click="checkAccount(a)"><i class="bx bx-refresh"></i><?= e(t('js.check_now')) ?></button><button class="btn btn-ghost btn-sm" @click="edit(a)"><i class="bx bx-edit"></i></button><button class="btn btn-ghost btn-icon btn-sm" @click="delAccount(a)" aria-label="<?= e(t('js.delete')) ?>"><i class="bx bx-trash"></i></button></div>
         <p class="mt-2 text-xs text-red-600" x-show="a.last_error" x-text="a.last_error"></p><p class="mt-1 text-xs text-mute" x-show="a.last_checked_at" x-text="VT.t('last_checked')+' '+VT.relTime(a.last_checked_at)"></p></div></template>
     </div>
     <button type="button" class="btn btn-primary mt-4" x-show="!accounts.length" @click="edit(null)"><i class="bx bx-plus"></i><?= e(t('js.add_account')) ?></button>
@@ -63,7 +63,7 @@
           <label class="flex items-center gap-2 sm:col-span-2"><input type="checkbox" class="check" x-model="form.active"><?= e(t('js.account_active')) ?></label>
           <p class="text-xs" :class="testMsg.ok?'text-emerald-600':'text-red-600'" x-show="testMsg.text" x-text="testMsg.text"></p>
         </div>
-        <div class="modal-foot"><button type="button" class="btn btn-ghost mr-auto" @click="testAccount()" :disabled="testing"><i class="bx bx-plug"></i><?= e(t('js.test_connection')) ?></button><button type="button" class="btn btn-secondary" @click="form=null"><?= e(t('js.cancel')) ?></button><button class="btn btn-primary"><?= e(t('js.save')) ?></button></div></form></template>
+        <div class="modal-foot"><button type="button" class="btn btn-ghost mr-auto" @click="testAccount()" :disabled="testing" :aria-busy="testing"><i class="bx bx-plug"></i><?= e(t('js.test_connection')) ?></button><button type="button" class="btn btn-secondary" @click="form=null"><?= e(t('js.cancel')) ?></button><button class="btn btn-primary"><?= e(t('js.save')) ?></button></div></form></template>
     </div>
   </div>
 </div>

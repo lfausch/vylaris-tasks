@@ -5,7 +5,7 @@
       <button type="button" class="btn btn-primary" @click="quickTask()"><i class="bx bx-plus"></i><?= e(t('js.new_task')) ?></button>
       <a href="<?= e(url('my-tasks')) ?>" class="btn btn-secondary"><i class="bx bx-task"></i><?= e(t('nav.my_tasks')) ?></a>
       <a href="<?= e(url('chat')) ?>" class="btn btn-secondary"><i class="bx bx-message-square-dots"></i><?= e(t('nav.chat')) ?></a>
-      <button type="button" class="btn btn-ghost" @click="customize=!customize" :class="{'!bg-primary/10 !text-primary':customize}"><i class="bx bx-customize"></i><span class="hidden sm:inline"><?= e(t('js.customize')) ?></span></button>
+      <button type="button" class="btn btn-ghost" @click="customize=!customize" aria-label="<?= e(t('js.customize')) ?>" :aria-pressed="customize" :class="{'!bg-primary/10 !text-primary-ink':customize}"><i class="bx bx-customize"></i><span class="hidden sm:inline"><?= e(t('js.customize')) ?></span></button>
     </div>
   </div>
 
@@ -40,7 +40,7 @@
           <template x-if="w==='notifications'"><div>
             <template x-for="n in notifs" :key="n.id"><a :href="VT.url(n.url||'notifications')" class="flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-sunken" @click="markRead(n)"><span class="dot mt-1.5" :class="n.read_at?'opacity-0':''" style="background:rgb(var(--c-primary))"></span><div class="min-w-0 flex-1"><p class="truncate text-[13px]" x-text="n.title"></p><p class="text-xs text-mute" x-text="VT.relTime(n.created_at)"></p></div></a></template>
             <p x-show="!notifs.length" class="px-3 py-6 text-center text-xs text-mute"><?= e(t('js.no_notifications')) ?></p></div></template>
-          <template x-if="w==='drafts'"><div class="p-2"><p class="text-[13px] text-mute" x-show="data.stats.drafts===0"><?= e(t('js.no_drafts')) ?></p><a href="<?= e(url('inbox')) ?>" x-show="data.stats.drafts>0" class="flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-primary hover:bg-primary/15"><i class="bx bx-bot text-2xl"></i><span><span class="block font-semibold" x-text="data.stats.drafts+' '+VT.t('drafts_waiting')"></span><span class="text-xs"><?= e(t('js.review_drafts')) ?></span></span></a></div></template>
+          <template x-if="w==='drafts'"><div class="p-2"><p class="text-[13px] text-mute" x-show="data.stats.drafts===0"><?= e(t('js.no_drafts')) ?></p><a href="<?= e(url('inbox')) ?>" x-show="data.stats.drafts>0" class="flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-primary-ink hover:bg-primary/15"><i class="bx bx-bot text-2xl"></i><span><span class="block font-semibold" x-text="data.stats.drafts+' '+VT.t('drafts_waiting')"></span><span class="text-xs"><?= e(t('js.review_drafts')) ?></span></span></a></div></template>
         </div>
       </section>
     </template>

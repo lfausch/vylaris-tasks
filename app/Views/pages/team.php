@@ -32,7 +32,7 @@
             </div>
           </div></template>
         </header>
-        <div class="scroll-y min-h-[120px] flex-1 space-y-2 p-2.5">
+        <div tabindex="0" class="scroll-y min-h-[120px] flex-1 space-y-2 p-2.5">
           <template x-for="t in c.tasks" :key="t.id">
             <article class="task-card" :class="{dragging: drag && drag.id===t.id}" draggable="true" @dragstart="drag=t; $event.dataTransfer.effectAllowed='move'; $event.dataTransfer.setData('text/plain', t.id)" @dragend="drag=null; over=null" @click="VT.openTask(t.id)">
               <div class="flex items-start gap-2"><i class="bx prio-flag mt-0.5" :class="PRIO[t.priority].icon" :style="'color:'+PRIO[t.priority].color" :title="PRIO[t.priority].label"></i><span class="min-w-0 flex-1 text-[13px] leading-snug" x-text="t.title"></span></div>

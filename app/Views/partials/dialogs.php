@@ -1,10 +1,12 @@
-<!-- Hinweise (Toasts) -->
-<div class="pointer-events-none fixed bottom-4 right-4 z-[90] flex w-[min(92vw,360px)] flex-col gap-2" aria-live="polite" x-data>
+<!-- Hinweise (Toasts): Statusmeldungen höflich, Fehler als Alert vorgelesen; Hover pausiert den Ablauf -->
+<div class="pointer-events-none fixed inset-x-3 bottom-3 z-[90] flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[360px]" x-data>
   <template x-for="t in $store.ui.toasts" :key="t.id">
-    <div class="pointer-events-auto flex animate-pop-in items-start gap-2.5 rounded-xl border bg-surface px-3.5 py-3 shadow-pop" :class="t.type==='error' ? 'border-red-500/40' : 'border-line'" role="status">
-      <i class="bx mt-0.5 text-lg" :class="t.type==='error' ? 'bx-error-circle text-red-500' : 'bx-check-circle text-emerald-500'"></i>
-      <p class="flex-1 text-[13px]" x-text="t.text"></p>
-      <button type="button" class="text-mute hover:text-ink" @click="$store.ui.dismiss(t.id)" :aria-label="VT.t('close')"><i class="bx bx-x"></i></button>
+    <div class="toast pointer-events-auto relative flex w-full animate-pop-in items-start gap-2.5 overflow-hidden rounded-xl border bg-surface px-3.5 py-3 shadow-pop" :class="{'border-red-500/40 text-red-600': t.type==='error', 'border-amber-500/40 text-amber-600': t.type==='warn', 'border-sky-500/40 text-sky-600': t.type==='info', 'border-line text-emerald-600': t.type==='ok' || t.type==='loading'}" :role="t.type==='error' || t.type==='warn' ? 'alert' : 'status'" @mouseenter="$store.ui.hold(t)" @mouseleave="$store.ui.release(t)" @focusin="$store.ui.hold(t)" @focusout="$store.ui.release(t)">
+      <i class="bx mt-0.5 text-lg" :class="{'bx-error-circle': t.type==='error', 'bx-error': t.type==='warn', 'bx-info-circle': t.type==='info', 'bx-check-circle': t.type==='ok', 'bx-loader-alt animate-spin': t.type==='loading'}" aria-hidden="true"></i>
+      <p class="min-w-0 flex-1 break-words text-[13px] text-ink" x-text="t.text"></p>
+      <button type="button" class="btn btn-soft btn-xs shrink-0" x-show="t.action" @click="$store.ui.act(t)" x-text="t.action && t.action.label"></button>
+      <button type="button" class="shrink-0 text-mute hover:text-ink" @click="$store.ui.dismiss(t.id)" :aria-label="VT.t('close')"><i class="bx bx-x" aria-hidden="true"></i></button>
+      <template x-if="t.ms"><template x-for="k in [t.run]" :key="k"><span class="toast-bar" :style="'--toast-ms:'+t.ms+'ms'" aria-hidden="true"></span></template></template>
     </div>
   </template>
 </div>

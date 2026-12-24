@@ -31,17 +31,22 @@
       if (body instanceof FormData) payload = body;
       else if (body !== undefined && body !== null) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }
       let res;
+      window.dispatchEvent(new CustomEvent('vt:req', { detail: { silent: !!o.silent } }));
       try {
         res = await fetch(VT.url('api/v1' + path), { method, headers, body: payload, credentials: 'same-origin', signal: o.signal });
       } catch (e) {
+        window.dispatchEvent(new CustomEvent('vt:done'));
         if (e.name === 'AbortError') throw e;
+        window.dispatchEvent(new CustomEvent('vt:netfail'));
         const err = new Error(VT.t('network_error')); err.status = 0; err.network = true; throw err;
       }
+      window.dispatchEvent(new CustomEvent('vt:done')); window.dispatchEvent(new CustomEvent('vt:netok'));
       let json = null;
       try { json = await res.json(); } catch (e) { /* leer */ }
       if (res.status === 401) { location.href = VT.url('login'); throw Object.assign(new Error('401'), { status: 401 }); }
       if (!res.ok) {
-        const err = new Error((json && json.error && json.error.message) || VT.t('error_generic'));
+        const byStatus = { 403: 'error_403', 404: 'error_404', 409: 'error_409', 413: 'error_413', 429: 'error_429' }[res.status] || (res.status >= 500 ? 'error_5xx' : 'error_generic');
+        const err = new Error((json && json.error && json.error.message) || VT.t(byStatus));
         err.status = res.status; err.code = json && json.error && json.error.code; err.data = json && json.error;
         if (!o.silent) VT.toast(err.message, 'error');
         throw err;
@@ -53,14 +58,17 @@
     patch(p, b, o) { return VT.api('PATCH', p, b, o); },
     del(p, o) { return VT.api('DELETE', p, undefined, o); },
 
-    toast(text, type) { const ui = Alpine.store('ui'); ui.toast(text, type); },
+    /** Hinweis anzeigen. type: ok | error | warn | info | loading. opts: {action: {label, fn}, persist, ms}. Gibt eine ID zurück (VT.toastClose(id)). */
+    toast(text, type, opts) { return Alpine.store('ui').toast(text, type, opts); },
+    toastClose(id) { Alpine.store('ui').dismiss(id); },
     confirm(title, text, ok, danger) { return Alpine.store('ui').ask({ title, text, ok, danger: danger !== false }); },
     prompt(title, value, opts) { return Alpine.store('ui').ask(Object.assign({ title, input: true, value: value || '' }, opts || {})); },
 
     esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
     initials(name) { const p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); },
     avatar(u) { u = u || {}; return u.avatar ? '<img src="' + VT.esc(u.avatar) + '" alt="">' : VT.esc(VT.initials(u.name)); },
-    chipStyle(color) { return 'background:' + color + '1f;color:' + color + ';'; },
+    /** Farbfläche in Nutzerfarbe; die Schriftfarbe wird per CSS (color-mix) kontrastsicher abgeleitet, siehe [style*="--chip"]. */
+    chipStyle(color) { return '--chip:' + color + ';background:' + color + '1f;'; },
     hasText(html) { return /<img|<hr/.test(html || '') || String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== ''; },
     debounce(fn, ms) { let t; return function () { const a = arguments, c = this; clearTimeout(t); t = setTimeout(() => fn.apply(c, a), ms); }; },
     /** Kleines, sicheres Markdown (Überschriften, Listen, fett, Code, Links); HTML wird zuvor maskiert. */
@@ -76,7 +84,7 @@
         if (!table) return;
         const rows = table.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c.trim())));
         const head = rows.length && rows[0].every((c) => c.trim() === '') ? rows.shift() : null; // leere Kopfzeile weglassen
-        out.push('<div class="my-2 overflow-x-auto"><table class="w-full text-left text-[0.92em]"><tbody>' + rows.map((r) => '<tr class="border-b border-line">' + r.map((c, i) => '<td class="py-1.5 pr-3 align-top' + (i === 0 ? ' font-medium text-mute' : '') + '">' + inline(c.trim()) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+        out.push('<div class="my-2 overflow-x-auto" tabindex="0"><table class="w-full text-left text-[0.92em]"><tbody>' + rows.map((r) => '<tr class="border-b border-line">' + r.map((c, i) => '<td class="py-1.5 pr-3 align-top' + (i === 0 ? ' font-medium text-mute' : '') + '">' + inline(c.trim()) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
         table = null; void head;
       };
       String(src || '').split(/\r?\n/).forEach((raw) => {
@@ -151,13 +159,34 @@
     taskCreated(t) { window.dispatchEvent(new CustomEvent('task-created', { detail: t })); },
     download(name, text, mime) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
     copy(text) { return navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(); },
+    /** Kopiert und bestätigt: Button zeigt kurz ein Häkchen, sonst ein Hinweis. */
+    async copyWith(text, btn) {
+      try { await VT.copy(text); VT.flash(btn); if (!btn) VT.toast(VT.t('copied')); } catch (e) { VT.toast(VT.t('copy_failed'), 'error'); }
+    },
+    /** Zeigt am Button kurz «erledigt» (Häkchen). */
+    flash(btn, ms) { if (!btn || !btn.classList) return; btn.classList.add('is-done'); setTimeout(() => btn.classList.remove('is-done'), ms || 1200); },
   });
 
   document.addEventListener('alpine:init', () => {
     Alpine.store('ui', {
       toasts: [], dlg: null, _res: null, _id: 0,
-      toast(text, type) { const id = ++this._id; this.toasts.push({ id, text, type: type || 'ok' }); setTimeout(() => this.dismiss(id), type === 'error' ? 6000 : 3200); },
-      dismiss(id) { this.toasts = this.toasts.filter((t) => t.id !== id); },
+      _timers: {},
+      toast(text, type, opts) {
+        const o = opts || {}; type = type || 'ok';
+        const dup = this.toasts.find((t) => t.text === text && t.type === type && !o.action);   // gleiche Meldung nicht stapeln
+        if (dup) { this._arm(dup); return dup.id; }
+        const id = ++this._id;
+        const ms = o.persist || type === 'loading' ? 0 : (o.ms || (o.action ? 8000 : (type === 'error' || type === 'warn' ? 6500 : 3600)));
+        const t = { id, text, type, action: o.action || null, ms, run: 0 };
+        this.toasts.push(t);
+        if (this.toasts.length > 4) this.dismiss((this.toasts.find((x) => x.ms) || this.toasts[0]).id); // höchstens 4 gleichzeitig: der älteste weicht
+        this._arm(t); return id;
+      },
+      _arm(t) { clearTimeout(this._timers[t.id]); t.run++; if (t.ms) this._timers[t.id] = setTimeout(() => this.dismiss(t.id), t.ms); },
+      hold(t) { clearTimeout(this._timers[t.id]); },
+      release(t) { this._arm(t); },
+      act(t) { const f = t.action && t.action.fn; this.dismiss(t.id); if (f) f(); },
+      dismiss(id) { clearTimeout(this._timers[id]); delete this._timers[id]; this.toasts = this.toasts.filter((t) => t.id !== id); },
       ask(opts) { return new Promise((res) => { this._res = res; this.dlg = Object.assign({ value: '' }, opts); }); },
       answer(ok) { const d = this.dlg, r = this._res; this.dlg = null; this._res = null; if (r) r(ok ? (d.input ? d.value : true) : (d.input ? null : false)); },
     });

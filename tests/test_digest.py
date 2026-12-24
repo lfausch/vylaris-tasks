@@ -13,6 +13,7 @@ def ok(c, m):
 mid = sql("select id from vt_mail_messages order by id desc limit 1")
 ok(mid != '', 'Testmail vorhanden (zuerst test_ai.py ausführen)')
 sql(f"delete from vt_task_drafts where mail_id={mid} and status='pending'; delete from vt_task_drafts where title like 'Digest-%'; delete from vt_notifications where dedupe like 'draft:%'; delete from vt_locks")
+sql("update vt_notifications set emailed=1")  # Reste anderer Tests (z. B. frische Erwähnungen) dürfen die Sammelzeit nicht verschieben
 sql(f"insert into vt_task_drafts (mail_id,owner_id,title,description,priority,due_date) values ({mid},1,'Digest-Eins','Ä Ö Ü ß',4,'2026-12-18'),({mid},1,'Digest-Zwei','',2,null)")
 sql(f"insert into vt_task_drafts (mail_id,owner_id,title,priority,status) values ({mid},1,'Digest-Erledigt',2,'approved')")
 sql(f"insert into vt_notifications (user_id,type,title,url,dedupe,created_at) values (1,'draft','x','/inbox','draft:{mid}',concat(curdate(),' 11:00:00'))")

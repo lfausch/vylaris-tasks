@@ -1,6 +1,6 @@
 <div class="card card-pad">
   <?php if ($sent): ?>
-    <div class="text-center"><span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-2xl text-primary"><i class="bx bx-envelope"></i></span>
+    <div class="text-center"><span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-2xl text-primary-ink"><i class="bx bx-envelope"></i></span>
     <h1 class="mt-3 text-lg"><?= e(t('login.sent_title')) ?></h1><p class="mt-2 text-mute"><?= e(t('login.sent_text', ['email' => $email])) ?></p>
     <a href="<?= e(url('login')) ?>" class="btn btn-ghost mt-4"><?= e(t('login.again')) ?></a></div>
   <?php else: ?>

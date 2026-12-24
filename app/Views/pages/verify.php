@@ -1,6 +1,6 @@
 <div class="card card-pad text-center">
   <?php if ($valid): ?>
-    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-2xl text-primary"><i class="bx bx-log-in-circle"></i></span>
+    <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-2xl text-primary-ink"><i class="bx bx-log-in-circle"></i></span>
     <h1 class="mt-3 text-lg"><?= e(t('verify.title')) ?></h1><p class="mt-1 text-mute"><?= e(t('verify.text')) ?></p>
     <form method="post" action="<?= e(url('auth/verify')) ?>" class="mt-5"><input type="hidden" name="_csrf" value="<?= e(\VT\Core\Auth::csrf()) ?>"><input type="hidden" name="token" value="<?= e($token) ?>">
       <button class="btn btn-primary w-full"><?= e(t('verify.confirm')) ?></button></form>

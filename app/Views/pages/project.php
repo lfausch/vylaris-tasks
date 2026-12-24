@@ -1,6 +1,7 @@
 <div class="mx-auto flex h-full max-w-[1400px] flex-col px-4 pt-6 sm:px-8" x-data="projectPage({wid: <?= (int)$boot['wid'] ?>, pid: <?= (int)$boot['pid'] ?>, tab: <?= e(json_encode($boot['tab'] ?: 'tasks')) ?>})">
   <template x-if="p">
   <div class="flex min-h-0 flex-1 flex-col">
+    <h1 class="sr-only" x-text="p.name"></h1>
     <header class="mb-4 flex flex-wrap items-center gap-3">
       <a :href="VT.url('w/'+wid)" class="btn btn-ghost btn-icon" aria-label="<?= e(t('js.back')) ?>"><i class="bx bx-arrow-back"></i></a>
       <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl text-white" :style="'background:'+p.color"><i class="bx" :class="'bx-'+(p.icon||'folder').replace(/^bx-/,'')"></i></span>

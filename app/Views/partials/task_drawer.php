@@ -24,7 +24,7 @@
           <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="close()" :aria-label="VT.t('close')"><i class="bx bx-x text-xl"></i></button>
         </div>
 
-        <div class="scroll-y min-h-0 flex-1 px-6 pb-8 pt-5">
+        <div tabindex="0" class="scroll-y min-h-0 flex-1 px-6 pb-8 pt-5">
           <!-- Titel -->
           <div class="flex items-start gap-3">
             <input type="checkbox" class="check-round mt-1.5 shrink-0" :checked="isDone" @change="toggleDone()" :aria-label="VT.t('mark_done')">

@@ -3,7 +3,7 @@
   <!-- Werkzeugleiste -->
   <div class="flex flex-wrap items-center gap-2 pb-3">
     <div class="seg" role="tablist" aria-label="<?= e(t('js.views')) ?>">
-      <template x-for="v in VIEWS" :key="v.k"><button type="button" role="tab" :aria-selected="view===v.k" :class="{active:view===v.k}" x-show="single || !['board'].includes(v.k)" @click="view=v.k;if(v.k==='timeline')$nextTick(()=>scrollToToday())"><i class="bx" :class="v.icon"></i><span class="hidden md:inline" x-text="v.label"></span></button></template>
+      <template x-for="v in VIEWS" :key="v.k"><button type="button" role="tab" :aria-label="v.label" :aria-selected="view===v.k" :class="{active:view===v.k}" x-show="single || !['board'].includes(v.k)" @click="view=v.k;if(v.k==='timeline')$nextTick(()=>scrollToToday())"><i class="bx" :class="v.icon"></i><span class="hidden md:inline" x-text="v.label"></span></button></template>
     </div>
     <div class="relative min-w-[160px] max-w-[260px] flex-1"><i class="bx bx-search pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-mute"></i><input type="search" class="input input-sm pl-8" x-model.debounce.200ms="f.q" placeholder="<?= e(t('js.filter_tasks')) ?>" aria-label="<?= e(t('js.filter_tasks')) ?>"></div>
     <div class="relative" @click.outside="filtersOpen=false">
@@ -53,7 +53,7 @@
   <div x-show="view==='list' && !loading && !error" class="min-h-0">
     <div class="mb-2 flex gap-2" x-show="single || cfg.scope==='mine'">
       <select class="select input-sm w-auto max-w-[180px]" x-model="quickProject" x-show="!cfg.pid" aria-label="<?= e(t('js.project')) ?>"><template x-for="p in Object.values(projects)" :key="p.id"><option :value="p.id" x-text="p.name"></option></template></select>
-      <form class="flex flex-1 gap-2" @submit.prevent="addQuick()"><input data-quick class="input input-sm" x-model="quick" placeholder="<?= e(t('js.add_task_placeholder')) ?>" maxlength="255" aria-label="<?= e(t('js.add_task_placeholder')) ?>"><button class="btn btn-primary btn-sm" :disabled="!quick.trim()"><i class="bx bx-plus"></i><span class="hidden sm:inline"><?= e(t('js.add')) ?></span></button></form>
+      <form class="flex flex-1 gap-2" @submit.prevent="addQuick()"><input data-quick class="input input-sm" x-model="quick" placeholder="<?= e(t('js.add_task_placeholder')) ?>" maxlength="255" aria-label="<?= e(t('js.add_task_placeholder')) ?>"><button class="btn btn-primary btn-sm" :disabled="!quick.trim()" aria-label="<?= e(t('js.add')) ?>"><i class="bx bx-plus"></i><span class="hidden sm:inline"><?= e(t('js.add')) ?></span></button></form>
     </div>
     <template x-for="g in groups" :key="g.key">
       <div class="mb-3">
@@ -78,7 +78,7 @@
               <div class="hidden w-14 shrink-0 md:block" x-show="r.t.subtask_total"><div class="progress"><span :style="'width:'+r.t.progress+'%'"></span></div></div>
               <button type="button" class="badge hidden shrink-0 lg:inline-flex" :style="VT.chipStyle(statusOf(r.t.status_id).color)" @click="statusMenu($event,r.t)" x-text="statusOf(r.t.status_id).name"></button>
               <button type="button" class="prio-flag hidden shrink-0 sm:flex" @click="prioMenu($event,r.t)" :title="VT.prio(r.t.priority).label" :aria-label="VT.prio(r.t.priority).label"><i class="bx" :class="VT.prio(r.t.priority).icon" :style="'color:'+VT.prio(r.t.priority).color"></i></button>
-              <button type="button" class="hidden w-[84px] shrink-0 text-right text-xs sm:block" :class="VT.dueClass(r.t, isDone(r.t))" @click="VT.openTask(r.t.id)" x-text="VT.fmtDate(r.t.due_date)"></button>
+              <button type="button" class="hidden w-[84px] shrink-0 text-right text-xs sm:block" :class="VT.dueClass(r.t, isDone(r.t))" @click="VT.openTask(r.t.id)" :aria-label="r.t.due_date ? VT.t('due_on', {date: VT.fmtDate(r.t.due_date)}) : VT.t('open_task')" x-text="VT.fmtDate(r.t.due_date)"></button>
               <button type="button" class="shrink-0" @click="assigneeMenu($event,r.t)" :title="(mem(r.t.assignee_id)||{}).name||VT.t('unassigned')"><span class="avatar h-6 w-6 text-[10px]" :class="{'border border-dashed border-line !bg-transparent text-mute': !r.t.assignee_id}" :style="r.t.assignee_id ? 'background:'+(mem(r.t.assignee_id)||{}).color : ''" x-html="r.t.assignee_id ? VT.avatar(mem(r.t.assignee_id)) : '<i class=&quot;bx bx-user&quot;></i>'"></span></button>
             </div>
           </template>
